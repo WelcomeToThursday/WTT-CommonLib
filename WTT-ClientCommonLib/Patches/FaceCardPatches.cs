@@ -1,7 +1,7 @@
-﻿using System.Reflection;
+using System.Reflection;
 using Arena.UI;
 using HarmonyLib;
-using SPT.Reflection.Patching;
+using SPTushonka.Reflection.Patching;
 using WTTClientCommonLib.Components;
 using WTTClientCommonLib.Helpers;
 
@@ -48,11 +48,11 @@ internal class FaceCardViewTogglePatch : ModulePatch
 {
     protected override MethodBase GetTargetMethod()
     {
-        return AccessTools.Method(typeof(FaceCardView), nameof(FaceCardView.SetSelected));
+        return AccessTools.Method(typeof(FaceCardView), nameof(FaceCardView.SetVisual));
     }
 
     [PatchPostfix]
-    private static void Postfix(FaceCardView __instance, bool isSelected)
+    private static void Postfix(FaceCardView __instance, EToggleState toggleState)
     {
         var handler = __instance.gameObject.GetComponent<CharacterAudioHandler>();
 
@@ -62,14 +62,12 @@ internal class FaceCardViewTogglePatch : ModulePatch
             return;
         }
 
-        LogHelper.LogDebug($"FaceCard toggle: {__instance.gameObject.name}, Selected: {isSelected}");
-
-        if (isSelected)
+        if (toggleState == EToggleState.Selected)
         {
             LogHelper.LogDebug("Fading in audio...");
             handler.FadeIn();
         }
-        else
+        else if (toggleState == EToggleState.Deselected)
         {
             LogHelper.LogDebug("Fading out audio...");
             handler.FadeOut();

@@ -91,8 +91,7 @@ public class WTTServerCommonLib(
             patch.Enable();
         }
 
-        CustomLocaleService.CreateCustomLocales(Assembly.GetExecutingAssembly());
-        return Task.CompletedTask;
+        return CustomLocaleService.CreateCustomLocales(Assembly.GetExecutingAssembly());
     }
 }
 

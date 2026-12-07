@@ -3,6 +3,7 @@ using SPTarkov.Common.Models.Logging;
 using SPTarkov.DI.Annotations;
 using SPTarkov.Server.Core.Helpers.Server;
 using SPTarkov.Server.Core.Models.Spt.Tables;
+using SPTarkov.Server.Core.Models.Spt.Tables.Globals;
 using WTTServerCommonLib.Helpers;
 using Path = System.IO.Path;
 
@@ -42,7 +43,7 @@ public class WTTCustomBuffService(
         }
 
         var dbBuffs = globalTable.Configuration.Health.Effects.Stimulator.Buffs;
-        var customBuffs = await configHelper.LoadAllJsonFiles<Dictionary<string, List<Buff>>>(finalDir);
+        var customBuffs = await configHelper.LoadAllJsonFiles<Dictionary<string, List<StimulatorBuff>>>(finalDir);
 
         if (customBuffs.Count == 0)
         {

@@ -1,4 +1,6 @@
-﻿using EFT.Quests;
+using System;
+using EFT.Quests;
+using Il2CppInterop.Runtime.Injection;
 
 namespace WTTClientCommonLib.Components;
 
@@ -7,23 +9,26 @@ public class SalvageConditionChecker : ConditionProgressChecker
     private bool _done;
     private readonly double _target;
 
+    public SalvageConditionChecker(IntPtr pointer)
+        : base(pointer) { }
+
     public SalvageConditionChecker(ConditionSalvage condition)
-        : base(condition)
+        : base(ClassInjector.DerivedConstructorPointer<SalvageConditionChecker>())
     {
+        ClassInjector.DerivedConstructorBody(this);
+        ClassInjector.InvokeBaseConstructor(this, condition);
         _target = condition.value;
 
-        SetCurrentValueGetter(cpc =>
-        {
-            var sc = (SalvageConditionChecker)cpc;
-            return sc._done ? sc._target : 0.0;
-        });
+        SetCurrentValueGetter((Func<ConditionProgressChecker, double>)(checker =>
+            checker.TryCast<SalvageConditionChecker>() is { _done: true } salvage ? salvage._target : 0.0
+        ));
     }
 
-    public override bool Test(object testValue)
+    internal bool TestTarget()
     {
-        var result = base.Test(testValue);
+        var result = base.Test(_target);
 
-        if (result && !_done)
+        if (result)
         {
             _done = true;
         }
@@ -34,30 +39,13 @@ public class SalvageConditionChecker : ConditionProgressChecker
 
 public class LeaveItemAtLocationChecker : ConditionProgressChecker
 {
-    private bool _done;
-    private readonly double _target;
+    public LeaveItemAtLocationChecker(IntPtr pointer)
+        : base(pointer) { }
 
     public LeaveItemAtLocationChecker(ConditionLeaveItemAtLocation condition)
-        : base(condition)
+        : base(ClassInjector.DerivedConstructorPointer<LeaveItemAtLocationChecker>())
     {
-        _target = condition.value;
-
-        SetCurrentValueGetter(cpc =>
-        {
-            var lic = (LeaveItemAtLocationChecker)cpc;
-            return lic._done ? lic._target : 0.0;
-        });
-    }
-
-    public override bool Test(object testValue)
-    {
-        var result = base.Test(testValue);
-
-        if (result && !_done)
-        {
-            _done = true;
-        }
-
-        return result;
+        ClassInjector.DerivedConstructorBody(this);
+        ClassInjector.InvokeBaseConstructor(this, condition);
     }
 }

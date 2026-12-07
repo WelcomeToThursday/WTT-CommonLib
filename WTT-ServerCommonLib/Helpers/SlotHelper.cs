@@ -82,7 +82,7 @@ public class SlotHelper
     /// <param name="ids">IDs to add.</param>
     public void AddIdsToSlot(Slot slot, params string[] ids)
     {
-        slot.Properties ??= new SlotProperties();
+        slot.Properties ??= new SlotProperties { Filters = [] };
 
         var filters = slot.Properties.Filters?.ToList() ?? [];
 

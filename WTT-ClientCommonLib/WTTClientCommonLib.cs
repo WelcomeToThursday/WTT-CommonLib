@@ -1,11 +1,14 @@
 using System;
+using System.Collections;
 using System.IO;
 using System.Reflection;
 using BepInEx;
-using BepInEx.Bootstrap;
+using BepInEx.Unity.IL2CPP;
+using BepInEx.Unity.IL2CPP.Utils.Collections;
 using Comfort.Common;
 using EFT;
-using SPT.Reflection.Patching;
+using Il2CppInterop.Runtime.Injection;
+using SPTushonka.Reflection.Patching;
 using UnityEngine;
 using WTTClientCommonLib.CommandProcessor;
 using WTTClientCommonLib.Components;
@@ -17,15 +20,15 @@ using WTTClientCommonLib.Services;
 namespace WTTClientCommonLib;
 
 [BepInDependency("com.fika.core", BepInDependency.DependencyFlags.SoftDependency)]
-[BepInPlugin(PluginConstants.Guid, PluginConstants.Name, PluginConstants.Version)]
-public class WTTClientCommonLib : BaseUnityPlugin
+[BepInDependency("com.sptushonka.core")]
+[BepInDependency("com.sptushonka.custom")]
+[BepInPlugin(MyPluginInfo.PLUGIN_GUID, MyPluginInfo.PLUGIN_NAME, MyPluginInfo.PLUGIN_VERSION)]
+public class WTTClientCommonLib : BasePlugin
 {
-    private static CommandProcessor.CommandProcessor _commandProcessor;
-    private static GameWorld _gameWorld;
     public static Player Player;
-    private GameObject _updaterObject;
     public AssetLoader AssetLoader;
     private PlayerWorldStats _playerWorldStats;
+    private SpawnSystemUpdater _updater;
     public SpawnCommands SpawnCommands;
 
     private static object _fikaHelper;
@@ -36,14 +39,14 @@ public class WTTClientCommonLib : BaseUnityPlugin
     public static bool FikaInstalled { get; private set; }
     public static WTTClientCommonLib Instance { get; private set; }
 
-    private void Awake()
+    public override void Load()
     {
         try
         {
             Instance = this;
-            LogHelper.SetLogger(Logger);
+            LogHelper.SetLogger(Log);
 
-            FikaInstalled = Chainloader.PluginInfos.ContainsKey("com.fika.core");
+            FikaInstalled = IL2CPPChainloader.Instance.Plugins.ContainsKey("com.fika.core");
 
             if (FikaInstalled)
             {
@@ -51,9 +54,9 @@ public class WTTClientCommonLib : BaseUnityPlugin
                 LoadFikaModule();
             }
 
-            AssetLoader = new AssetLoader(Logger);
-            SpawnCommands = new SpawnCommands(Logger, AssetLoader);
-            _playerWorldStats = new PlayerWorldStats(Logger);
+            AssetLoader = new AssetLoader(Log);
+            SpawnCommands = new SpawnCommands(Log, AssetLoader);
+            _playerWorldStats = new PlayerWorldStats(Log);
 
             UniversalConfigManager.Initialize(Config);
             ZoneConfigManager.Initialize(Config);
@@ -61,10 +64,15 @@ public class WTTClientCommonLib : BaseUnityPlugin
 
             RadioSettings.Init(Config);
 
-            var patchManager = new PatchManager(this, true);
-            patchManager.EnablePatches();
+            ClassInjector.RegisterTypeInIl2Cpp<AudioClipCache>();
+            ClassInjector.RegisterTypeInIl2Cpp<CharacterAudioHandler>();
+            ClassInjector.RegisterTypeInIl2Cpp<HideoutRadioStateTracker>();
+            ClassInjector.RegisterTypeInIl2Cpp<RevertClipComponent>();
+            QuestZones.RegisterInteropTypes();
 
-            var resourceLoader = new ResourceLoader(Logger, AssetLoader);
+            _updater = AddComponent<SpawnSystemUpdater>();
+
+            var resourceLoader = new ResourceLoader(Log, AssetLoader);
             resourceLoader.LoadAllResourcesFromServer();
 
             var extendedRecipeLoader = new ExtendedRecipeLoader();
@@ -72,11 +80,19 @@ public class WTTClientCommonLib : BaseUnityPlugin
 
             var customParentLoader = new CustomItemParentLoader();
             customParentLoader.FetchCustomParentsFromServer();
+
+            var patchManager = new PatchManager(this, true);
+            patchManager.EnablePatches();
         }
         catch (Exception e)
         {
-            Logger.LogError($"Failed to initialize WTT-ClientCommonLib: {e}");
+            Log.LogError($"Failed to initialize WTT-ClientCommonLib: {e}");
         }
+    }
+
+    internal void RunCoroutine(IEnumerator routine)
+    {
+        _updater.StartCoroutine(routine.WrapToIl2Cpp());
     }
 
     private void LoadFikaModule()
@@ -134,23 +150,19 @@ public class WTTClientCommonLib : BaseUnityPlugin
         }
     }
 
-    internal async void Start()
+    internal async void StartClient()
     {
         try
         {
-            if (_commandProcessor == null)
-            {
-                _commandProcessor = new CommandProcessor.CommandProcessor(_playerWorldStats, SpawnCommands);
-                _commandProcessor.RegisterCommandProcessor();
-            }
+            new CommandProcessor.CommandProcessor(_playerWorldStats, SpawnCommands).RegisterCommandProcessor();
+        }
+        catch (Exception e)
+        {
+            Log.LogError($"Failed to register CommonLib console commands: {e}");
+        }
 
-            if (_updaterObject == null)
-            {
-                _updaterObject = new GameObject("SpawnSystemUpdater");
-                _updaterObject.AddComponent<SpawnSystemUpdater>();
-                DontDestroyOnLoad(_updaterObject);
-            }
-
+        try
+        {
             var customParentLoader = CustomItemParentLoader.Instance;
             if (customParentLoader != null)
             {
@@ -159,16 +171,12 @@ public class WTTClientCommonLib : BaseUnityPlugin
         }
         catch (Exception e)
         {
-            LogHelper.LogError(e.ToString());
+            Log.LogError($"Failed to register CommonLib item parents: {e}");
         }
     }
 
-    private void Update()
+    internal static void UpdateLocalPlayer()
     {
-        if (Singleton<GameWorld>.Instantiated && (_gameWorld == null || Player == null))
-        {
-            _gameWorld = Singleton<GameWorld>.Instance;
-            Player = _gameWorld.MainPlayer;
-        }
+        Player = Singleton<GameWorld>.Instantiated ? Singleton<GameWorld>.Instance?.MainPlayer : null;
     }
 }

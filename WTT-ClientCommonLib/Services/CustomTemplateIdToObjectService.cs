@@ -1,8 +1,10 @@
-﻿#if !UNITY_EDITOR
+#if !UNITY_EDITOR
 using System;
 using System.Collections.Generic;
-using System.Reflection;
 using EFT.InventoryLogic;
+using Il2CppInterop.Runtime;
+using Il2CppInterop.Runtime.Injection;
+using Il2CppInterop.Runtime.InteropTypes;
 using WTTClientCommonLib.Helpers;
 
 namespace WTTClientCommonLib.Services;
@@ -10,60 +12,69 @@ namespace WTTClientCommonLib.Services;
 public abstract class CustomTemplateIdToObjectService
 {
     /// <summary>
-    /// Public API for other mods to register custom item templates.
-    /// Reference the CommonLib DLL and call this method with your custom mappings.
+    /// Registers IL2CPP-compatible item and template types for custom template IDs.
     /// </summary>
     public static void AddNewTemplateIdToObjectMapping(List<TemplateIdToObjectType> mappings)
     {
-        Type templateIdToObjectMappingsClass = typeof(JsonTypes);
-
         foreach (var mapping in mappings)
         {
-            // Add to TypeTable
-            FieldInfo typeTableField = templateIdToObjectMappingsClass.GetField("TypeTable", BindingFlags.Public | BindingFlags.Static);
-            if (typeTableField != null)
+            try
             {
-                var typeTable = (Dictionary<string, Type>)typeTableField.GetValue(null);
-                if (!typeTable.ContainsKey(mapping.TemplateId) && mapping.ItemType != null)
-                {
-                    typeTable.Add(mapping.TemplateId, mapping.ItemType);
-                    LogHelper.LogDebug($"Added {mapping.ItemType.Name} to TypeTable.");
-                }
+                RegisterMapping(mapping);
             }
-
-            // Add to TemplateTypeTable
-            FieldInfo templateTypeTableField = templateIdToObjectMappingsClass.GetField(
-                "TemplateTypeTable",
-                BindingFlags.Public | BindingFlags.Static
-            );
-            if (templateTypeTableField != null)
+            catch (Exception exception)
             {
-                var templateTypeTable = (Dictionary<string, Type>)templateTypeTableField.GetValue(null);
-                if (!templateTypeTable.ContainsKey(mapping.TemplateId))
-                {
-                    templateTypeTable.Add(mapping.TemplateId, mapping.TemplateType);
-                    LogHelper.LogDebug($"Added {mapping.TemplateType.Name} to TemplateTypeTable.");
-                }
-            }
-
-            // Add to ItemConstructors only if ItemType is not null
-            if (mapping.ItemType != null)
-            {
-                FieldInfo itemConstructorsField = templateIdToObjectMappingsClass.GetField(
-                    "ItemConstructors",
-                    BindingFlags.Public | BindingFlags.Static
-                );
-                if (itemConstructorsField != null)
-                {
-                    var itemConstructors = (Dictionary<string, Func<string, object, Item>>)itemConstructorsField.GetValue(null);
-                    if (!itemConstructors.ContainsKey(mapping.TemplateId))
-                    {
-                        itemConstructors.Add(mapping.TemplateId, mapping.Constructor);
-                        LogHelper.LogDebug($"Added {mapping.ItemType.Name} constructor to ItemConstructors.");
-                    }
-                }
+                LogHelper.LogError($"Failed to register custom item mapping {mapping.TemplateId}: {exception}");
             }
         }
+    }
+
+    private static void RegisterMapping(TemplateIdToObjectType mapping)
+    {
+        var id = mapping.TemplateId;
+        var itemTypes = JsonTypes.TypeTable;
+        var templateTypes = JsonTypes.TemplateTypeTable;
+        var constructors = JsonTypes.ItemConstructors;
+
+        var itemType = mapping.ItemType != null && !itemTypes.ContainsKey(id) ? GetNativeType(mapping.ItemType) : null;
+        var templateType = mapping.TemplateType != null && !templateTypes.ContainsKey(id) ? GetNativeType(mapping.TemplateType) : null;
+
+        Il2CppSystem.Func<string, Il2CppSystem.Object, Item>? constructor = null;
+        if (mapping.ItemType != null && mapping.Constructor is { } create && !constructors.ContainsKey(id))
+        {
+            var templateCast = mapping.TemplateType == null
+                ? null
+                : typeof(Il2CppObjectBase).GetMethod(nameof(Il2CppObjectBase.Cast))!.MakeGenericMethod(mapping.TemplateType);
+
+            Func<string, Il2CppSystem.Object, Item> createItem = (itemId, nativeTemplate) =>
+                create(itemId, templateCast == null ? nativeTemplate : templateCast.Invoke(nativeTemplate, null)!);
+            constructor = DelegateSupport.ConvertDelegate<Il2CppSystem.Func<string, Il2CppSystem.Object, Item>>(createItem);
+        }
+
+        if (itemType != null)
+        {
+            itemTypes.Add(id, itemType);
+        }
+        if (templateType != null)
+        {
+            templateTypes.Add(id, templateType);
+        }
+        if (constructor != null)
+        {
+            constructors.Add(id, constructor);
+        }
+    }
+
+    private static Il2CppSystem.Type GetNativeType(Type type)
+    {
+        var nativeType = Il2CppType.From(type, throwOnFailure: false);
+        if (nativeType != null)
+        {
+            return nativeType;
+        }
+
+        ClassInjector.RegisterTypeInIl2Cpp(type);
+        return Il2CppType.From(type);
     }
 }
 #endif

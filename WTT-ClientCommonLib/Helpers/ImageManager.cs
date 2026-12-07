@@ -3,9 +3,8 @@ using System.Collections.Concurrent;
 using System.IO;
 using System.Threading.Tasks;
 using BepInEx.Logging;
-using Newtonsoft.Json;
-using SPT.Common.Http;
-using SPT.Common.Utils;
+using SPTushonka.Common.Http;
+using SPTushonka.Common.Utils;
 using UnityEngine;
 using WTTClientCommonLib.Models;
 using Logger = BepInEx.Logging.Logger;
@@ -70,8 +69,8 @@ public static class ImageManager
         try
         {
             _logHelper.LogDebug("Downloading hideout icons manifest...");
-            var json = await RequestHandler.GetJsonAsync("/wttcommonlib/hideout/icons/manifest");
-            var images = JsonConvert.DeserializeObject<ImageItem[]>(json);
+            const string route = "/wttcommonlib/hideout/icons/manifest";
+            var images = Utils.DeserializeResponse<ImageItem[]>(await RequestHandler.GetJsonAsync(route), route);
 
             if (images == null)
             {
@@ -96,8 +95,8 @@ public static class ImageManager
         try
         {
             _logHelper.LogDebug("Downloading shooting range marks manifest...");
-            var json = await RequestHandler.GetJsonAsync("/wttcommonlib/hideout/marktextures/manifest");
-            var textures = JsonConvert.DeserializeObject<ImageItem[]>(json);
+            const string route = "/wttcommonlib/hideout/marktextures/manifest";
+            var textures = Utils.DeserializeResponse<ImageItem[]>(await RequestHandler.GetJsonAsync(route), route);
 
             if (textures == null)
             {

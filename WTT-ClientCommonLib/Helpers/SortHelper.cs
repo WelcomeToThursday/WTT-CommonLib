@@ -1,6 +1,6 @@
 using System;
-using System.Collections.Generic;
 using EFT.InventoryLogic;
+using Il2CppInterop.Runtime;
 
 namespace WTTClientCommonLib.Helpers;
 
@@ -13,18 +13,19 @@ public static class SortHelper
 
     public static int GetSortOrder(this Type itemType)
     {
-        return ItemSorter._itemSuccessors.IndexOf(itemType);
+        return ItemSorter._itemSuccessors.IndexOf(Il2CppType.From(itemType));
     }
 
     public static void Insert(int sortIndex, Type itemType)
     {
-        ItemSorter._itemSuccessors.Insert(sortIndex, itemType);
+        ItemSorter._itemSuccessors.Insert(sortIndex, Il2CppType.From(itemType));
     }
 
     public static void SetIndex(int newIndex, Type itemType)
     {
-        List<Type> list = ItemSorter._itemSuccessors;
-        var oldIndex = list.IndexOf(itemType);
+        var list = ItemSorter._itemSuccessors;
+        var nativeType = Il2CppType.From(itemType);
+        var oldIndex = list.IndexOf(nativeType);
 
         if (oldIndex < 0)
         {
@@ -41,12 +42,12 @@ public static class SortHelper
             newIndex--;
         }
 
-        list.Insert(newIndex, itemType);
+        list.Insert(newIndex, nativeType);
     }
 
     public static void InsertAfter(Type itemType, Type itemToInsertAfter, int offset = 1)
     {
-        var itemIndex = ItemSorter.IndexOf(itemToInsertAfter);
+        var itemIndex = ItemSorter.IndexOf(Il2CppType.From(itemToInsertAfter));
 
         if (itemIndex < 0)
         {
@@ -56,6 +57,6 @@ public static class SortHelper
             return;
         }
 
-        ItemSorter._itemSuccessors.Insert(itemIndex + offset, itemType);
+        ItemSorter._itemSuccessors.Insert(itemIndex + offset, Il2CppType.From(itemType));
     }
 }

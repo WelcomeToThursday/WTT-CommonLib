@@ -1,35 +1,50 @@
-﻿using System.Linq;
+using System;
 using System.Reflection;
 using Comfort.Common;
 using EFT;
 using EFT.Quests;
 using HarmonyLib;
-using SPT.Reflection.Patching;
+using SPTushonka.Reflection.Patching;
 using WTTClientCommonLib.Components;
+
+namespace WTTClientCommonLib.Patches;
 
 internal class ItemDroppedAtPlacePatch : ModulePatch
 {
     protected override MethodBase GetTargetMethod()
     {
-        return AccessTools.Method(typeof(Profile), nameof(Profile.ItemDroppedAtPlace));
+        return AccessTools.DeclaredMethod(
+            typeof(InteractionContextHelper.__c__DisplayClass8_0),
+            nameof(InteractionContextHelper.__c__DisplayClass8_0._GetAvailableActions_b__3)
+        );
     }
 
-    [PatchPrefix]
-    public static bool Prefix(string zoneId)
+    [PatchPostfix]
+    public static void Postfix(InteractionContextHelper.__c__DisplayClass8_0 __instance, IResult discardResult)
     {
-        var world = Singleton<GameWorld>.Instance;
-        var player = world?.MainPlayer;
-        var questController = player.QuestController;
-        var questBook = questController?.Quests;
+        if (discardResult?.Succeed == true
+            && __instance.owner?.Player is { } player
+            && __instance.itemTrigger is { } trigger
+            && __instance.resultLeaveItem is { } condition)
+        {
+            CompleteZoneCondition(player, trigger.Id, salvage: false, condition);
+        }
+    }
 
+    internal static void CompleteZoneCondition(Player player, string zoneId, bool salvage, ConditionLeaveItemAtLocation? placed = null)
+    {
+        var questBook = player.QuestController?.Quests;
         if (questBook == null)
         {
-            return true;
+            return;
         }
 
         foreach (var quest in questBook)
         {
-            if (quest.ProgressCheckers == null || quest.Conditions == null)
+            if (quest == null
+                || quest.QuestStatus is not (EQuestStatus.Started or EQuestStatus.AvailableForFinish)
+                || quest.ProgressCheckers == null
+                || quest.Conditions == null)
             {
                 continue;
             }
@@ -38,56 +53,61 @@ internal class ItemDroppedAtPlacePatch : ModulePatch
             {
                 var status = kvp.Key;
                 var bucket = kvp.Value;
-                if (bucket == null)
+                if (bucket == null || (status != quest.QuestStatus && !quest.CurrentStatusTransitions.Contains(status)))
                 {
                     continue;
                 }
 
                 foreach (var root in bucket)
                 {
-                    if (root is not ConditionCounterCreator cc || cc.Conditions == null)
+                    if (salvage
+                        && root?.TryCast<ConditionSalvage>() is { } directSalvage
+                        && directSalvage.ContainsZone(zoneId)
+                        && quest.ProgressCheckers.TryGetValue(root, out var direct)
+                        && direct?.TryCast<SalvageConditionChecker>() is { } directChecker)
+                    {
+                        if (directChecker.TestTarget())
+                        {
+                            SignalConditionCompleted(player, quest, status, directSalvage);
+                        }
+                        return;
+                    }
+
+                    var cc = root?.TryCast<ConditionCounterCreator>();
+                    if (cc?.Conditions == null || CounterCreatorCompletionPatch.IsCounterCreatorComplete(quest, cc))
                     {
                         continue;
                     }
 
-                    if (
-                        !cc.Conditions.Any(cond =>
-                            cond is ConditionZone zone && (zone is ConditionSalvage || zone is ConditionLeaveItemAtLocation)
-                        )
-                    )
-                    {
-                        continue;
-                    }
-
-                    ConditionProgressChecker ccCpc = null;
-                    ConditionSalvage salvageCond = null;
-                    ConditionLeaveItemAtLocation leaveCond = null;
-                    SalvageConditionChecker salvageCpc = null;
-                    LeaveItemAtLocationChecker leaveCpc = null;
-
-                    ccCpc = quest.ProgressCheckers.TryGetValue(cc, out var cpc) ? cpc : null;
+                    ConditionSalvage? salvageCond = null;
+                    ConditionLeaveItemAtLocation? leaveCond = null;
+                    SalvageConditionChecker? salvageCpc = null;
+                    ConditionProgressChecker? leaveCpc = null;
+                    var ccCpc = quest.ProgressCheckers.TryGetValue(cc, out var cpc) ? cpc : null;
 
                     foreach (var child in cc.Conditions)
                     {
-                        if (child is not ConditionZone zoneChild)
+                        var zoneChild = child?.TryCast<ConditionZone>();
+                        if (child == null || zoneChild == null || !zoneChild.ContainsZone(zoneId))
                         {
                             continue;
                         }
 
-                        if (zoneChild.zoneId != zoneId)
+                        if (!quest.ProgressCheckers.TryGetValue(child, out var checker))
                         {
                             continue;
                         }
 
-                        if (child is ConditionSalvage salvage && quest.ProgressCheckers.TryGetValue(child, out var scpc))
+                        if (salvage && child.TryCast<ConditionSalvage>() is { } salvageCondition)
                         {
-                            salvageCond = salvage;
-                            salvageCpc = (SalvageConditionChecker)scpc;
+                            salvageCond = salvageCondition;
+                            salvageCpc = checker?.TryCast<SalvageConditionChecker>();
                         }
-                        else if (child is ConditionLeaveItemAtLocation location && quest.ProgressCheckers.TryGetValue(child, out var lcpc))
+                        else if (!salvage && placed != null && child.id == placed.id
+                            && child.TryCast<ConditionLeaveItemAtLocation>() is { } location)
                         {
                             leaveCond = location;
-                            leaveCpc = (LeaveItemAtLocationChecker)lcpc;
+                            leaveCpc = checker;
                         }
                     }
 
@@ -96,13 +116,7 @@ internal class ItemDroppedAtPlacePatch : ModulePatch
                         continue;
                     }
 
-                    var countersManager = quest.ConditionCountersManager;
-                    TaskConditionCounter ccCounter = null;
-                    if (countersManager != null)
-                    {
-                        ccCounter = countersManager.GetCounter(cc.id);
-                    }
-
+                    var ccCounter = quest.ConditionCountersManager?.GetCounter(cc.id);
                     var state = NestedQuestZonesCounterState.GetOrCreate(quest, cc);
 
                     if (ccCpc != null && !ccCpc.HasGetter())
@@ -113,38 +127,42 @@ internal class ItemDroppedAtPlacePatch : ModulePatch
                             target = 1;
                         }
 
-                        ccCpc.SetCurrentValueGetter(_ => (state.SalvageDone && state.LeaveDone) ? target : 0.0);
+                        ccCpc.SetCurrentValueGetter((Func<ConditionProgressChecker, double>)(_ => state.SalvageDone && state.LeaveDone ? target : 0.0));
                     }
 
                     if (salvageCond != null && salvageCpc != null)
                     {
                         if (state.SalvageDone)
                         {
-                            return false;
+                            return;
                         }
 
                         var needed = salvageCond.value;
-                        var salvageDone = salvageCpc.Test(needed);
+                        var salvageDone = salvageCpc.TestTarget();
 
                         if (salvageDone)
                         {
                             state.SalvageDone = true;
-                            salvageCpc._currentValue = true;
+                            salvageCpc._currentValue = new Il2CppSystem.Nullable<double>(needed);
                             SignalConditionCompleted(player, quest, status, salvageCond);
                         }
 
-                        return false;
+                        if (TryCompleteCounterCreator(cc, ccCounter, state, ccCpc))
+                        {
+                            SignalConditionCompleted(player, quest, status, cc);
+                        }
+
+                        return;
                     }
 
-                    // LeaveItem branch
                     if (leaveCond != null && leaveCpc != null)
                     {
-                        var neededLeave = leaveCond.value;
-                        var leaveDone = leaveCpc.Test(neededLeave);
+                        var leaveDone = leaveCpc.IsCompleted() || leaveCpc.Test(leaveCond.value);
 
                         if (leaveDone)
                         {
                             state.LeaveDone = true;
+                            leaveCpc._currentValue = new Il2CppSystem.Nullable<double>(leaveCond.value);
                             SignalConditionCompleted(player, quest, status, leaveCond);
                         }
                         var completed = TryCompleteCounterCreator(cc, ccCounter, state, ccCpc);
@@ -152,16 +170,14 @@ internal class ItemDroppedAtPlacePatch : ModulePatch
                         {
                             SignalConditionCompleted(player, quest, status, cc);
                         }
-                        return false;
+                        return;
                     }
                 }
             }
         }
-
-        return true;
     }
 
-    private static void SignalConditionCompleted(Player player, Quest quest, EQuestStatus status, Condition condition)
+    private static void SignalConditionCompleted(Player? player, Quest quest, EQuestStatus status, Condition condition)
     {
         var controller = player?.QuestController;
         if (controller == null)
@@ -174,9 +190,9 @@ internal class ItemDroppedAtPlacePatch : ModulePatch
 
     private static bool TryCompleteCounterCreator(
         ConditionCounterCreator cc,
-        TaskConditionCounter ccCounter,
+        TaskConditionCounter? ccCounter,
         NestedQuestZonesCounterState.State state,
-        ConditionProgressChecker ccCpc
+        ConditionProgressChecker? ccCpc
     )
     {
         if (!state.SalvageDone || !state.LeaveDone)

@@ -20,7 +20,10 @@ public class ConfigHelper(ISptLogger<ConfigHelper> logger, JsonUtil jsonUtil)
         }
     }
 
-    public async Task<List<T>> LoadJsonFileFlexible<T>(string filePath)
+    public Task<List<T>> LoadJsonFileFlexible<T>(string filePath)
+        where T : class => LoadJsonFileFlexible<T>(filePath, null);
+
+    internal async Task<List<T>> LoadJsonFileFlexible<T>(string filePath, Func<string, string>? normalizeJson)
         where T : class
     {
         var results = new List<T>();
@@ -34,13 +37,14 @@ public class ConfigHelper(ISptLogger<ConfigHelper> logger, JsonUtil jsonUtil)
         try
         {
             var json = await File.ReadAllTextAsync(filePath);
-            var trimmed = json.AsSpan().TrimStart();
-
-            if (trimmed.IsEmpty)
+            if (string.IsNullOrWhiteSpace(json))
             {
                 logger.Warning($"Empty JSON file: {filePath}");
                 return results;
             }
+
+            json = normalizeJson?.Invoke(json) ?? json;
+            var trimmed = json.AsSpan().TrimStart();
 
             if (trimmed[0] == '[')
             {

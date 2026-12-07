@@ -1,8 +1,7 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
-using Newtonsoft.Json;
 using UnityEngine;
 using WTTClientCommonLib.Configuration;
 using WTTClientCommonLib.Helpers;
@@ -184,12 +183,8 @@ public static class ZoneService
         var outputDir = Path.GetFullPath(Path.Combine(Assembly.GetExecutingAssembly().Location, @"..\..\..\..\"));
         var path = Path.Combine(outputDir, $"WTT-ClientCommonLib-CustomQuestZone-Output-{DateTime.Now:yyyyMMddHHmmssffff}.json");
 
-        using (var streamWriter = File.CreateText(path))
-        {
-            var convertedZones = Helpers.Utils.ConvertZoneFormat(_zones, Helpers.Utils.GetLocationId());
-            var serializer = new JsonSerializer { Formatting = Formatting.Indented };
-            serializer.Serialize(streamWriter, convertedZones);
-        }
+        var convertedZones = Helpers.Utils.ConvertZoneFormat(_zones, Helpers.Utils.GetLocationId());
+        File.WriteAllText(path, Helpers.Utils.SerializeJson(convertedZones, indented: true));
 
         LogHelper.LogDebug($"WTT-ClientCommonLib: Output zones to file: {path}");
     }

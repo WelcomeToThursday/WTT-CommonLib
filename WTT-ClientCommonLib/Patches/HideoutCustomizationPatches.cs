@@ -1,9 +1,9 @@
-﻿using System;
+using System;
 using System.Reflection;
 using EFT;
 using EFT.Hideout;
 using HarmonyLib;
-using SPT.Reflection.Patching;
+using SPTushonka.Reflection.Patching;
 using UnityEngine;
 using WTTClientCommonLib.Helpers;
 

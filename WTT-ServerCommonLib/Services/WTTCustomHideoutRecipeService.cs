@@ -1,4 +1,6 @@
 ﻿using System.Reflection;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using SPTarkov.Common.Models.Logging;
 using SPTarkov.DI.Annotations;
 using SPTarkov.Server.Core.Helpers.Server;
@@ -45,7 +47,7 @@ public class WTTCustomHideoutRecipeService(
 
             foreach (var filePath in jsonFiles)
             {
-                var recipes = await configHelper.LoadJsonFileFlexible<HideoutProductionExtended>(filePath);
+                var recipes = await configHelper.LoadJsonFileFlexible<HideoutProductionExtended>(filePath, NormalizeRecipeJson);
 
                 if (recipes.Count > 0)
                 {
@@ -102,6 +104,38 @@ public class WTTCustomHideoutRecipeService(
         {
             logger.Error($"Error loading hideout recipes: {ex.Message}");
         }
+    }
+
+    private static string NormalizeRecipeJson(string json)
+    {
+        var root = JsonNode.Parse(
+            json,
+            documentOptions: new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true }
+        );
+        if (root is JsonArray recipes)
+        {
+            foreach (var recipe in recipes.OfType<JsonObject>())
+            {
+                ApplyRecipeDefaults(recipe);
+            }
+        }
+        else if (root is JsonObject recipe)
+        {
+            ApplyRecipeDefaults(recipe);
+        }
+
+        return root?.ToJsonString() ?? json;
+    }
+
+    private static void ApplyRecipeDefaults(JsonObject recipe)
+    {
+        // These fields were optional before SPT 5.0 and are now required by its recipe model.
+        recipe["isCodeProduction"] ??= false;
+        recipe["isEncoded"] ??= false;
+        recipe["locked"] ??= false;
+        recipe["needFuelForAllProductionTime"] ??= false;
+        recipe["continuous"] ??= false;
+        recipe["productionLimitCount"] ??= 0;
     }
 
     public Dictionary<MongoId, HideoutProductionExtended> GetExtendedRecipes()

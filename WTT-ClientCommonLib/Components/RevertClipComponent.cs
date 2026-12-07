@@ -1,9 +1,10 @@
-﻿using System;
+using System;
 using UnityEngine;
+using WTTClientCommonLib.Helpers;
 
 namespace WTTClientCommonLib.Components;
 
-public class RevertClipComponent : MonoBehaviour
+public class RevertClipComponent(IntPtr pointer) : MonoBehaviour(pointer)
 {
     private AudioSource _audioSource;
     private AudioClip _originalClip;

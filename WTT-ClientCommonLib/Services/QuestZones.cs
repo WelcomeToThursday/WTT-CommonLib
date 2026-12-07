@@ -1,14 +1,13 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Reflection;
-using System.Threading;
 using System.Threading.Tasks;
 using Comfort.Common;
 using Diz.Jobs;
 using EFT;
 using EFT.Interactive;
 using EFT.InventoryLogic;
+using Il2CppInterop.Runtime.Injection;
 using UnityEngine;
 using WTTClientCommonLib.Components;
 using WTTClientCommonLib.Helpers;
@@ -23,6 +22,14 @@ internal class QuestZones
     private static readonly List<SalvageReward> _salvageRewards = [];
 
     private static string PosKey(ZoneTransform p) => $"{p.X}|{p.Y}|{p.Z}";
+
+    public static void RegisterInteropTypes()
+    {
+        ClassInjector.RegisterTypeInIl2Cpp<ConditionSalvage>();
+        ClassInjector.RegisterTypeInIl2Cpp<SalvageConditionChecker>();
+        ClassInjector.RegisterTypeInIl2Cpp<LeaveItemAtLocationChecker>();
+        ClassInjector.RegisterTypeInIl2Cpp<SalvageItemTrigger>();
+    }
 
     public static List<CustomQuestZone> GetZones()
     {
@@ -55,47 +62,17 @@ internal class QuestZones
             }
         }
 #if DEBUG
-        var loadedZoneCount = 0;
-        if (request != null)
-            foreach (var zone in request)
-                if (string.Equals(zone.ZoneLocation, Singleton<GameWorld>.Instance.MainPlayer.Location, StringComparison.OrdinalIgnoreCase))
-                {
-                    LogHelper.LogDebug("-------------------------------------");
-                    LogHelper.LogDebug("ZoneScale:");
-                    LogHelper.LogDebug($"Scale Z: {zone.Scale.Z}");
-                    LogHelper.LogDebug($"Scale Y: {zone.Scale.Y}");
-                    LogHelper.LogDebug($"Scale X: {zone.Scale.X}");
-                    LogHelper.LogDebug("ZonePosition:");
-                    LogHelper.LogDebug($"Position Z: {zone.Position.Z}");
-                    LogHelper.LogDebug($"Position Y: {zone.Position.Y}");
-                    LogHelper.LogDebug($"Position X: {zone.Position.X}");
-                    LogHelper.LogDebug("ZoneRotation:");
-                    LogHelper.LogDebug($"Rotation Z: {zone.Rotation.Z}");
-                    LogHelper.LogDebug($"Rotation Y: {zone.Rotation.Y}");
-                    LogHelper.LogDebug($"Rotation X: {zone.Rotation.X}");
-                    LogHelper.LogDebug($"Rotation W: {zone.Rotation.W}");
-                    LogHelper.LogDebug($"ZoneType: {zone.ZoneType}");
-                    if (!string.IsNullOrEmpty(zone.FlareType))
-                        LogHelper.LogDebug($"FlareType: {zone.FlareType}");
-                    else
-                        LogHelper.LogDebug("FlareType: N/A");
-                    LogHelper.LogDebug($"ZoneLocation: {zone.ZoneLocation}");
-                    LogHelper.LogDebug($"ZoneId: {zone.ZoneId}");
-                    LogHelper.LogDebug($"ZoneName: {zone.ZoneName}");
-                    LogHelper.LogDebug("-------------------------------------");
-                    loadedZoneCount++;
-                }
-
-        LogHelper.LogDebug("-------------------------------------");
-        LogHelper.LogDebug($"Loaded CustomQuestZone Count: {loadedZoneCount}");
-        LogHelper.LogDebug($"Player Map Location: {Singleton<GameWorld>.Instance.MainPlayer.Location}");
+        var location = Singleton<GameWorld>.Instance?.MainPlayer?.Location;
+        var loadedZoneCount = request.Count(zone => string.Equals(zone.ZoneLocation, location, StringComparison.OrdinalIgnoreCase));
+        LogHelper.LogDebug($"Loaded {loadedZoneCount} custom quest zones for '{location}'.");
 #endif
         return request;
     }
 
     private static void ZoneCreateItem(CustomQuestZone customQuestZone)
     {
-        var newZone = new GameObject();
+        var newZone = new GameObject(customQuestZone.ZoneId);
+        newZone.SetActive(false);
 
         var boxCollider = newZone.AddComponent<BoxCollider>();
         boxCollider.isTrigger = true;
@@ -127,14 +104,16 @@ internal class QuestZones
             ZoneTimeRestrictionTracker.Set(trigger, customQuestZone.TimeRestriction);
         }
         trigger.SetId(customQuestZone.ZoneId);
+        trigger._triggerId = customQuestZone.ZoneId;
 
         newZone.layer = LayerMask.NameToLayer("Triggers");
-        newZone.name = customQuestZone.ZoneId;
+        newZone.SetActive(true);
     }
 
     private static void ZoneCreateVisit(CustomQuestZone customQuestZone)
     {
-        var newZone = new GameObject();
+        var newZone = new GameObject(customQuestZone.ZoneId);
+        newZone.SetActive(false);
 
         var boxCollider = newZone.AddComponent<BoxCollider>();
         boxCollider.isTrigger = true;
@@ -168,12 +147,13 @@ internal class QuestZones
         trigger.SetId(customQuestZone.ZoneId);
 
         newZone.layer = LayerMask.NameToLayer("Triggers");
-        newZone.name = customQuestZone.ZoneId;
+        newZone.SetActive(true);
     }
 
     private static void ZoneCreateBotKillZone(CustomQuestZone customQuestZone)
     {
-        var newZone = new GameObject();
+        var newZone = new GameObject(customQuestZone.ZoneId);
+        newZone.SetActive(false);
 
         var boxCollider = newZone.AddComponent<BoxCollider>();
         boxCollider.isTrigger = true;
@@ -207,7 +187,7 @@ internal class QuestZones
         trigger.SetId(customQuestZone.ZoneId);
 
         newZone.layer = LayerMask.NameToLayer("Triggers");
-        newZone.name = customQuestZone.ZoneId;
+        newZone.SetActive(true);
     }
 
     private static void ZoneCreateSalvage(CustomQuestZone customQuestZone)
@@ -219,7 +199,8 @@ internal class QuestZones
             return;
         }
 
-        var newZone = new GameObject();
+        var newZone = new GameObject(customQuestZone.ZoneId);
+        newZone.SetActive(false);
 
         var boxCollider = newZone.AddComponent<BoxCollider>();
         boxCollider.isTrigger = true;
@@ -267,13 +248,19 @@ internal class QuestZones
         trigger.Configure(salvage.RequiredItemTpl, salvage.SalvageTime, rewards, salvage.ConsumeRequiredItem);
 
         newZone.layer = LayerMask.NameToLayer("Triggers");
-        newZone.name = customQuestZone.ZoneId;
+        newZone.SetActive(true);
     }
 
     private static void ZoneCreateFlareZone(CustomQuestZone customQuestZone)
     {
-        // Thank you Groovey :)
-        var newZone = new GameObject();
+        if (!Enum.TryParse<FlareEventType>(customQuestZone.FlareType, out var flareType))
+        {
+            LogHelper.LogWarn($"Flare zone '{customQuestZone.ZoneId}' has an invalid flare type '{customQuestZone.FlareType}'.");
+            return;
+        }
+
+        var newZone = new GameObject(customQuestZone.ZoneId);
+        newZone.SetActive(false);
 
         var boxCollider = newZone.AddComponent<BoxCollider>();
         boxCollider.isTrigger = true;
@@ -299,7 +286,7 @@ internal class QuestZones
         newZone.transform.localScale = scale;
         newZone.transform.rotation = rotation;
 
-        var flareTrigger = newZone.AddComponent<ZoneFlareTrigger>();
+        var flareTrigger = newZone.AddComponent<TriggerWithId>();
         if (customQuestZone.TimeRestriction != null)
         {
             ZoneTimeRestrictionTracker.Set(flareTrigger, customQuestZone.TimeRestriction);
@@ -308,35 +295,18 @@ internal class QuestZones
 
         newZone.AddComponent<MoveObjectsToAdditionalPhysSceneMarker>();
 
-        var flareDetector = newZone.AddComponent<FlareShootDetectorZone>();
-
-        var flareDetectorType = typeof(FlareShootDetectorZone);
-        var bindingFlags = BindingFlags.Instance | BindingFlags.NonPublic;
-        var zoneIDField = flareDetectorType.GetField("zoneID", bindingFlags);
-        if (zoneIDField != null)
-        {
-            zoneIDField.SetValue(flareDetector, customQuestZone.ZoneId);
-        }
-
-        var flareType = (FlareEventType)Enum.Parse(typeof(FlareEventType), customQuestZone.FlareType);
-        var flareTypeForHandleField = flareDetectorType.GetField("flareTypeForHandle", bindingFlags);
-        if (flareTypeForHandleField != null)
-        {
-            flareTypeForHandleField.SetValue(flareDetector, flareType);
-        }
-
         var triggerHandler = newZone.AddComponent<PhysicsTriggerHandler>();
         triggerHandler.trigger = boxCollider;
 
-        var triggerHandlersField = flareDetectorType.GetField("_triggerHandlers", bindingFlags);
-        if (triggerHandlersField != null)
-        {
-            var triggerHandlers = (List<PhysicsTriggerHandler>)triggerHandlersField.GetValue(flareDetector);
-            triggerHandlers.Add(triggerHandler);
-        }
+        var flareDetector = newZone.AddComponent<FlareShootDetectorZone>();
+        flareDetector.zoneID = customQuestZone.ZoneId;
+        flareDetector.flareTypeForHandle = flareType;
+        var triggerHandlers = flareDetector._triggerHandlers ?? new Il2CppSystem.Collections.Generic.List<PhysicsTriggerHandler>();
+        triggerHandlers.Add(triggerHandler);
+        flareDetector._triggerHandlers = triggerHandlers;
 
         newZone.layer = LayerMask.NameToLayer("Triggers");
-        newZone.name = customQuestZone.ZoneId;
+        newZone.SetActive(true);
     }
 
     public static void CreateZones(List<CustomQuestZone> zones)
@@ -393,7 +363,7 @@ internal class QuestZones
             return;
         }
 
-        var keys = new List<ResourceKey>();
+        var keys = new Il2CppSystem.Collections.Generic.List<ResourceKey>();
 
         foreach (var reward in _salvageRewards)
         {
@@ -419,12 +389,12 @@ internal class QuestZones
         }
 
         await poolManager.LoadBundlesAndCreatePools(
-            0,
+            ObjectsFactory.PoolsCategory.Raid,
             ObjectsFactory.AssemblyType.Local,
-            keys.ToArray(),
+            keys,
             JobYieldPriority.Immediate,
             null,
-            CancellationToken.None
+            Il2CppSystem.Threading.CancellationToken.None
         );
     }
 

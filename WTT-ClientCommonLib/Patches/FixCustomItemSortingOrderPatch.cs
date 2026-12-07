@@ -1,8 +1,7 @@
-using System;
 using System.Reflection;
 using EFT.InventoryLogic;
 using HarmonyLib;
-using SPT.Reflection.Patching;
+using SPTushonka.Reflection.Patching;
 
 namespace WTTClientCommonLib.Patches;
 
@@ -10,32 +9,25 @@ public class FixCustomItemSortingOrderPatch : ModulePatch
 {
     protected override MethodBase GetTargetMethod()
     {
-        return AccessTools.Method(typeof(ItemExtensions), nameof(ItemExtensions.GetIndexOfItemType));
+        return AccessTools.Method(typeof(ItemSorter), nameof(ItemSorter.IndexOf));
     }
 
-    [PatchPrefix]
-    public static bool PatchPrefix(ref int __result, Item i)
+    [PatchPostfix]
+    public static void Postfix(Il2CppSystem.Type t, ref int __result)
     {
-        Type type = i.GetType();
-
-        var index = ItemSorter.IndexOf(type);
-        if (index >= 0)
+        if (__result >= 0)
         {
-            __result = index;
-            return false;
+            return;
         }
 
-        for (Type type2 = type; type2 != null; type2 = type2.BaseType)
+        for (var type = t?.BaseType; type != null; type = type.BaseType)
         {
-            index = ItemSorter.IndexOf(type2);
+            var index = ItemSorter._itemSuccessors.IndexOf(type);
             if (index >= 0)
             {
                 __result = index;
-                return false;
+                return;
             }
         }
-
-        __result = int.MaxValue;
-        return false;
     }
 }

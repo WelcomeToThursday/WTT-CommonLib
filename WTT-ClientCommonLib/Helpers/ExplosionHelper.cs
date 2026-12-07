@@ -1,9 +1,7 @@
-﻿using Comfort.Common;
+using Comfort.Common;
 using EFT;
-using EFT.Ballistics;
 using EFT.InventoryLogic;
-using JetBrains.Annotations;
-using Systems.Effects;
+using Il2CppSystems.Effects;
 using UnityEngine;
 using WTTClientCommonLib.Components;
 
@@ -12,7 +10,6 @@ namespace WTTClientCommonLib.Helpers;
 /// <summary>
 ///     Helper methods to create explosions using a fake grenade source
 /// </summary>
-[UsedImplicitly(ImplicitUseTargetFlags.WithMembers)]
 public class ExplosionHelper
 {
     /// <summary>
@@ -58,12 +55,27 @@ public class ExplosionHelper
     /// <param name="owner">The player owner of the explosion</param>
     public static void DetonateGrenadeAt(Vector3 position, FakeGrenade grenade, Item originalItem, IPlayer owner)
     {
-        var explosiveAmmoComponent = new ExplosiveAmmoComponent(grenade);
-        var ballisticsCalculator = Singleton<GameWorld>.Instance.SharedBallisticsCalculator as BallisticsCalculator;
+        var id = MongoID.Generate().ToString();
+        var template = new ThrowWeapTemplate
+        {
+            _id = new MongoID(id),
+            ExplDelay = grenade.FuzeArmTimeSec,
+            MinExplosionDistance = grenade.MinExplosionDistance,
+            MaxExplosionDistance = grenade.MaxExplosionDistance,
+            FragmentsCount = grenade.FragmentsCount,
+            FragmentType = grenade.FragmentType,
+            ExplosionEffectType = grenade.ExplosionType,
+            Strength = grenade.ExplosionStrength,
+            ArmorDistanceDistanceDamage = grenade.ArmorDistanceDistanceDamage,
+            Contusion = grenade.Contusion,
+            Blindness = grenade.Blindness,
+        };
+        var explosiveItem = new ThrowWeap(id, template);
+        var ballisticsCalculator = Singleton<GameWorld>.Instance.SharedBallisticsCalculator;
         var shift = Vector3.up * 0.08f;
 
-        Singleton<Effects>.Instance.EmitGrenade(grenade.ExplosionType, position, Vector3.up);
+        Singleton<Effects>.Instance.EmitGrenade(grenade.ExplosionType, position, Vector3.up, 1f);
 
-        Grenade.Explosion(null, explosiveAmmoComponent, position, owner.ProfileId, ballisticsCalculator, originalItem, shift);
+        Grenade.Explosion(null, explosiveItem, position, owner.RaidId, ballisticsCalculator, originalItem, shift, false);
     }
 }

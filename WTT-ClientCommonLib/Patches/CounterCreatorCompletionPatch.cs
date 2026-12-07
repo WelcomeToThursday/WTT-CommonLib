@@ -1,7 +1,7 @@
-﻿using System.Reflection;
+using System.Reflection;
 using EFT.Quests;
 using HarmonyLib;
-using SPT.Reflection.Patching;
+using SPTushonka.Reflection.Patching;
 using WTTClientCommonLib.Components;
 
 namespace WTTClientCommonLib.Patches;
@@ -10,40 +10,39 @@ internal class CounterCreatorCompletionPatch : ModulePatch
 {
     protected override MethodBase GetTargetMethod()
     {
-        return AccessTools.Method(typeof(Quest), nameof(Quest.IsConditionDone));
+        return AccessTools.DeclaredMethod(typeof(Quest), nameof(Quest.CalculateConditionProgress));
     }
 
     [PatchPostfix]
-    public static void Postfix(Quest __instance, Condition condition, ref bool __result)
+    public static void Postfix(
+        Quest __instance,
+        Condition condition,
+        ref Il2CppSystem.ValueTuple<float, float> __result
+    )
     {
         if (__instance == null || condition == null)
         {
             return;
         }
 
-        if (condition is ConditionCounterCreator cc)
-        {
-            return;
-        }
-
-        if (condition is ConditionSalvage || condition is ConditionLeaveItemAtLocation)
+        if (condition.TryCast<ConditionSalvage>() != null || condition.TryCast<ConditionLeaveItemAtLocation>() != null)
         {
             var parent = FindParentCounterCreator(__instance, condition);
             if (parent != null && IsCounterCreatorComplete(__instance, parent))
             {
-                __result = true;
+                __result = new Il2CppSystem.ValueTuple<float, float>(__result.Item2, __result.Item2);
             }
         }
     }
 
-    private static bool IsCounterCreatorComplete(Quest quest, ConditionCounterCreator cc)
+    internal static bool IsCounterCreatorComplete(Quest quest, ConditionCounterCreator cc)
     {
         if (quest == null || cc == null)
         {
             return false;
         }
 
-        if (quest.CompletedConditions != null && quest.CompletedConditions.Contains(cc.id))
+        if (quest.CompletedConditions?.Contains(cc) == true)
         {
             return true;
         }
@@ -75,12 +74,12 @@ internal class CounterCreatorCompletionPatch : ModulePatch
 
     private static ConditionCounterCreator? FindParentCounterCreator(Quest quest, Condition child)
     {
-        if (quest == null || child == null || child.ParentId == null)
+        if (quest == null || child == null || child.ParentId is not { HasValue: true } parent)
         {
             return null;
         }
 
-        var parentId = child.ParentId.Value;
+        var parentId = parent.Value;
 
         if (quest.Conditions == null)
         {
@@ -97,7 +96,7 @@ internal class CounterCreatorCompletionPatch : ModulePatch
 
             foreach (var cond in conditions)
             {
-                if (cond is ConditionCounterCreator cc && cc.id == parentId)
+                if (cond?.TryCast<ConditionCounterCreator>() is { } cc && cc.id == parentId)
                 {
                     return cc;
                 }

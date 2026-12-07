@@ -1,5 +1,5 @@
-﻿using EFT.Console.Core;
 using EFT.UI;
+using SPTushonka.Reflection.Commands;
 using WTTClientCommonLib.Configuration;
 using WTTClientCommonLib.Helpers;
 
@@ -7,40 +7,41 @@ namespace WTTClientCommonLib.CommandProcessor;
 
 public class CommandProcessor(PlayerWorldStats playerWorldStats, SpawnCommands spawnCommands)
 {
+    private static PlayerWorldStats _playerWorldStats = null!;
+    private static SpawnCommands _spawnCommands = null!;
+
     public void RegisterCommandProcessor()
     {
-        ConsoleScreen.Processor.RegisterCommand(
-            "clear",
-            delegate
-            {
-                MonoBehaviourSingleton<PreloaderUI>.Instance.Console.Clear();
-            }
-        );
+        ConsoleCommandRegistry.RegisterCommandGroup(typeof(CommonCommands));
         if (UniversalConfigManager.DeveloperMode.Value)
         {
-            ConsoleScreen.Processor.RegisterCommand("GetPlayerWorldStats", playerWorldStats.GetPlayerWorldStats);
-            ConsoleScreen.Processor.RegisterCommand("EnterEditMode", spawnCommands.StartEditMode);
-            ConsoleScreen.Processor.RegisterCommand("ExitEditMode", spawnCommands.ExitEditMode);
-            ConsoleScreen.Processor.RegisterCommand("ExportSpawnedObjectInfo", spawnCommands.ExportSpawnedObjectsLocations);
-
-            SpawnObjectCommands.SetSpawnCommands(spawnCommands);
-            ConsoleScreen.Processor.RegisterCommandGroup<SpawnObjectCommands>();
+            _playerWorldStats = playerWorldStats;
+            _spawnCommands = spawnCommands;
+            ConsoleCommandRegistry.RegisterCommandGroup(typeof(DeveloperCommands));
         }
     }
-}
 
-public class SpawnObjectCommands
-{
-    private static SpawnCommands _spawnCommands;
-
-    public static void SetSpawnCommands(SpawnCommands spawnCommands)
+    private static class CommonCommands
     {
-        _spawnCommands = spawnCommands;
+        [ConsoleCommand("clear")]
+        public static void Clear() => MonoBehaviourSingleton<PreloaderUI>.Instance.Console.Clear();
     }
 
-    [ConsoleCommand("SpawnObject", "Spawn Static Object using bundle name, prefab name", "<String>, <String>")]
-    public static void SpawnObject(string bundleName, string prefabName)
+    private static class DeveloperCommands
     {
-        _spawnCommands?.SpawnObject(bundleName, prefabName);
+        [ConsoleCommand("GetPlayerWorldStats")]
+        public static void GetPlayerWorldStats() => _playerWorldStats.GetPlayerWorldStats();
+
+        [ConsoleCommand("EnterEditMode")]
+        public static void EnterEditMode() => _spawnCommands.StartEditMode();
+
+        [ConsoleCommand("ExitEditMode")]
+        public static void ExitEditMode() => _spawnCommands.ExitEditMode();
+
+        [ConsoleCommand("ExportSpawnedObjectInfo")]
+        public static void ExportSpawnedObjectInfo() => _spawnCommands.ExportSpawnedObjectsLocations();
+
+        [ConsoleCommand("SpawnObject", description: "Spawn a static object from a bundle and prefab name")]
+        public static void SpawnObject(string bundleName, string prefabName) => _spawnCommands.SpawnObject(bundleName, prefabName);
     }
 }

@@ -1,10 +1,8 @@
-﻿using EFT.InventoryLogic;
-using JetBrains.Annotations;
+using EFT.InventoryLogic;
 using UnityEngine;
 
 namespace WTTClientCommonLib.Components;
 
-[UsedImplicitly(ImplicitUseTargetFlags.WithMembers)]
 public class FakeGrenade(
     float fuzeArmTimeSec,
     float minDist,
@@ -17,7 +15,7 @@ public class FakeGrenade(
     Vector3 contusion,
     Vector3 blindness,
     bool grenadeComponentIsDummy
-) : IExplosiveAmmoTemplate
+)
 {
     public float FuzeArmTimeSec { get; } = fuzeArmTimeSec;
     public float MinExplosionDistance { get; } = minDist;

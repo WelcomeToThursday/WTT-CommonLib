@@ -1,12 +1,13 @@
-﻿using System;
+using System;
 using System.Collections;
+using BepInEx.Unity.IL2CPP.Utils.Collections;
 using UnityEngine;
 using WTTClientCommonLib.Configuration;
 using WTTClientCommonLib.Helpers;
 
 namespace WTTClientCommonLib.Components;
 
-public class CharacterAudioHandler : MonoBehaviour
+public class CharacterAudioHandler(IntPtr pointer) : MonoBehaviour(pointer)
 {
     private AudioSource _audioSource;
     private bool _isInitialized;
@@ -100,7 +101,7 @@ public class CharacterAudioHandler : MonoBehaviour
             LogHelper.LogDebug("Stopped previous fade coroutine");
         }
 
-        _fadeCoroutine = StartCoroutine(FadeAudio(RadioSettings.FaceCardVolume.Value, 5f));
+        _fadeCoroutine = StartCoroutine(FadeAudio(RadioSettings.FaceCardVolume.Value, 5f).WrapToIl2Cpp());
     }
 
     public void FadeOut()
@@ -119,7 +120,7 @@ public class CharacterAudioHandler : MonoBehaviour
             LogHelper.LogDebug("Stopped previous fade coroutine");
         }
 
-        _fadeCoroutine = StartCoroutine(FadeAudio(0f, 5f));
+        _fadeCoroutine = StartCoroutine(FadeAudio(0f, 5f).WrapToIl2Cpp());
     }
 
     private IEnumerator FadeAudio(float targetVolume, float duration)

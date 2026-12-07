@@ -268,7 +268,7 @@ public class WTTCustomLootspawnService(
                 return;
             }
 
-            existing.Template ??= new SpawnpointTemplate();
+            existing.Template ??= custom.Template with { };
             existing.Template.IsContainer = custom.Template.IsContainer;
             existing.Template.UseGravity = custom.Template.UseGravity;
             existing.Template.RandomRotation = custom.Template.RandomRotation;
@@ -294,18 +294,10 @@ public class WTTCustomLootspawnService(
 
                 foreach (var group in custom.Template.GroupPositions)
                 {
-                    if (group.Position == null)
-                    {
-                        logger.Warning(
-                            $"Group position with null Position in spawn '{custom.LocationId}' for location '{locationId}', skipping"
-                        );
-                        continue;
-                    }
-
                     var exists = groups.Any(g =>
-                        AreEqual(g.Position?.X, group.Position?.X)
-                        && AreEqual(g.Position?.Y, group.Position?.Y)
-                        && AreEqual(g.Position?.Z, group.Position?.Z)
+                        AreEqual(g.Position.X, group.Position.X)
+                        && AreEqual(g.Position.Y, group.Position.Y)
+                        && AreEqual(g.Position.Z, group.Position.Z)
                     );
 
                     if (!exists)
@@ -347,13 +339,8 @@ public class WTTCustomLootspawnService(
         }
     }
 
-    private static bool AreEqual(double? a, double? b)
+    private static bool AreEqual(double a, double b)
     {
-        if (a == null || b == null)
-        {
-            return Equals(a, b);
-        }
-
-        return Math.Abs(a.Value - b.Value) < Epsilon;
+        return Math.Abs(a - b) < Epsilon;
     }
 }

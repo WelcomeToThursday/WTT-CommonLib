@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
@@ -8,8 +8,8 @@ using BepInEx.Logging;
 using Comfort.Common;
 using EFT;
 using EFT.Quests;
-using Newtonsoft.Json;
-using SPT.Custom.Utils;
+using Il2CppInterop.Runtime;
+using SPTushonka.Custom.Utils;
 using UnityEngine;
 using WTTClientCommonLib.Helpers;
 using WTTClientCommonLib.Models;
@@ -47,7 +47,7 @@ public class AssetLoader(ManualLogSource logger)
                 || string.IsNullOrEmpty(config.LocationID)
             )
             {
-                LogHelper.LogDebug($"[WTT-SpawnSystem] Invalid config: {JsonConvert.SerializeObject(config)}");
+                LogHelper.LogDebug($"[WTT-SpawnSystem] Invalid config: {Helpers.Utils.SerializeJson(config)}");
                 return;
             }
 
@@ -58,10 +58,10 @@ public class AssetLoader(ManualLogSource logger)
             }
 
             // Get quest reference
-            QuestDataClass quest = null;
+            QuestStatusData quest = null;
             if (!string.IsNullOrEmpty(config.QuestId))
             {
-                quest = player.Profile.QuestsData.FirstOrDefault(q => q.Id == config.QuestId);
+                quest = FindQuest(player, config.QuestId);
             }
 
             // Evaluate conditions (all must pass)
@@ -94,7 +94,20 @@ public class AssetLoader(ManualLogSource logger)
         }
     }
 
-    private bool EvaluateConditions(Player player, QuestDataClass quest, CustomSpawnConfig config)
+    private static QuestStatusData? FindQuest(Player player, string questId)
+    {
+        foreach (var quest in player.Profile.QuestsData)
+        {
+            if (quest.Id == questId)
+            {
+                return quest;
+            }
+        }
+
+        return null;
+    }
+
+    private bool EvaluateConditions(Player player, QuestStatusData quest, CustomSpawnConfig config)
     {
         // Quest existence check
         if (config.QuestMustExist.HasValue)
@@ -195,7 +208,7 @@ public class AssetLoader(ManualLogSource logger)
         // Enhanced linked quest condition
         if (!string.IsNullOrEmpty(config.LinkedQuestId))
         {
-            var linkedQuest = player.Profile.QuestsData.FirstOrDefault(q => q.Id == config.LinkedQuestId);
+            var linkedQuest = FindQuest(player, config.LinkedQuestId);
 
             // Existence check
             if (config.LinkedQuestMustExist.HasValue)
@@ -319,14 +332,14 @@ public class AssetLoader(ManualLogSource logger)
         }
     }
 
-    public async Task InitializeBundlesAsync()
+    public Task InitializeBundlesAsync()
     {
         try
         {
             if (BundleManager.Bundles.Keys.Count == 0)
             {
                 LogHelper.LogDebug("[AssetLoader] Downloading bundle manifest...");
-                await BundleManager.DownloadManifest();
+                BundleManager.DownloadManifest();
                 LogHelper.LogDebug($"[AssetLoader] Manifest loaded with {BundleManager.Bundles.Count} bundles available");
             }
 
@@ -343,6 +356,8 @@ public class AssetLoader(ManualLogSource logger)
         {
             logger.LogError($"[AssetLoader] Error downloading bundle manifest: {ex}");
         }
+
+        return Task.CompletedTask;
     }
 
     public GameObject? LoadPrefabFromBundle(string bundleIdentifier, string assetName)
@@ -391,7 +406,7 @@ public class AssetLoader(ManualLogSource logger)
                 LogHelper.LogDebug($"[AssetLoader] Loaded bundle: {bundleKey} from {bundlePath}");
             }
 
-            var prefab = bundle.LoadAsset<GameObject>(assetName);
+            var prefab = bundle.LoadAsset(assetName, Il2CppType.Of<GameObject>())?.TryCast<GameObject>();
             if (prefab == null)
             {
                 logger.LogError($"[AssetLoader] Prefab '{assetName}' not found in bundle '{bundleKey}'");

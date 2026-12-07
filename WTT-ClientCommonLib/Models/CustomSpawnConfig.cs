@@ -1,5 +1,5 @@
-﻿using System.Collections.Generic;
-using Newtonsoft.Json;
+using System.Collections.Generic;
+using System.Text.Json.Serialization;
 using UnityEngine;
 
 namespace WTTClientCommonLib.Models;
@@ -7,54 +7,54 @@ namespace WTTClientCommonLib.Models;
 public class CustomSpawnConfig
 {
     // Basic spawn information
-    [JsonProperty("questId")]
+    [JsonPropertyName("questId")]
     public string QuestId { get; set; }
 
-    [JsonProperty("locationID")]
+    [JsonPropertyName("locationID")]
     public string LocationID { get; set; }
 
-    [JsonProperty("bundleName")]
+    [JsonPropertyName("bundleName")]
     public string BundleName { get; set; }
 
-    [JsonProperty("prefabName")]
+    [JsonPropertyName("prefabName")]
     public string PrefabName { get; set; }
 
-    [JsonProperty("position")]
-    public Vector3 Position { get; set; } = Vector3.zero;
+    [JsonPropertyName("position")]
+    public Vector3 Position { get; set; }
 
-    [JsonProperty("rotation")]
-    public Vector3 Rotation { get; set; } = Vector3.zero;
+    [JsonPropertyName("rotation")]
+    public Vector3 Rotation { get; set; }
 
-    [JsonProperty("requiredQuestStatuses")]
+    [JsonPropertyName("requiredQuestStatuses")]
     public List<string> RequiredQuestStatuses { get; set; } = [];
 
-    [JsonProperty("excludedQuestStatuses")]
+    [JsonPropertyName("excludedQuestStatuses")]
     public List<string> ExcludedQuestStatuses { get; set; } = [];
 
-    [JsonProperty("questMustExist")]
+    [JsonPropertyName("questMustExist")]
     public bool? QuestMustExist { get; set; }
 
-    [JsonProperty("linkedQuestId")]
+    [JsonPropertyName("linkedQuestId")]
     public string LinkedQuestId { get; set; }
 
-    [JsonProperty("linkedRequiredStatuses")]
+    [JsonPropertyName("linkedRequiredStatuses")]
     public List<string> LinkedRequiredStatuses { get; set; } = [];
 
-    [JsonProperty("linkedExcludedStatuses")]
+    [JsonPropertyName("linkedExcludedStatuses")]
     public List<string> LinkedExcludedStatuses { get; set; } = [];
 
-    [JsonProperty("linkedQuestMustExist")]
+    [JsonPropertyName("linkedQuestMustExist")]
     public bool? LinkedQuestMustExist { get; set; }
 
-    [JsonProperty("requiredItemInInventory")]
+    [JsonPropertyName("requiredItemInInventory")]
     public string RequiredItemInInventory { get; set; }
 
-    [JsonProperty("requiredLevel")]
+    [JsonPropertyName("requiredLevel")]
     public int? RequiredLevel { get; set; }
 
-    [JsonProperty("requiredFaction")]
+    [JsonPropertyName("requiredFaction")]
     public string RequiredFaction { get; set; }
 
-    [JsonProperty("requiredBossSpawned")]
+    [JsonPropertyName("requiredBossSpawned")]
     public string RequiredBossSpawned { get; set; }
 }

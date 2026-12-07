@@ -1,11 +1,10 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
 using BepInEx.Logging;
 using Comfort.Common;
 using EFT;
-using Newtonsoft.Json;
 using UnityEngine;
 using WTTClientCommonLib.Configuration;
 using WTTClientCommonLib.Helpers;
@@ -449,7 +448,7 @@ public class SpawnCommands(ManualLogSource logger, AssetLoader assetLoader)
 
         var outputDir = Path.GetFullPath(Path.Combine(Assembly.GetExecutingAssembly().Location, @"..\..\..\..\"));
         var path = Path.Combine(outputDir, $"WTT-ClientCommonLib-CustomStaticSpawnConfig-Output-{DateTime.Now:yyyyMMddHHmmssffff}.json");
-        File.WriteAllText(path, JsonConvert.SerializeObject(exportList, Formatting.Indented));
+        File.WriteAllText(path, Helpers.Utils.SerializeJson(exportList, indented: true));
 
         LogHelper.LogDebug($"Exported {_spawnedObjects.Count} spawned objects to {path}");
     }

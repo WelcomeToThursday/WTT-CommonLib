@@ -1,74 +1,85 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using EFT;
 using EFT.Hideout;
-using Newtonsoft.Json;
-using Newtonsoft.Json.Linq;
+using Il2CppInterop.Runtime;
 using WTTClientCommonLib.Helpers;
+using NativeJson = Newtonsoft.Json.JsonConvert;
 
 namespace WTTClientCommonLib.Converters;
 
-public class RequirementArrayConverter : JsonConverter
+public class RequirementArrayConverter : JsonConverter<Requirement[]>
 {
-    public override object? ReadJson(JsonReader reader, Type objectType, object existingValue, JsonSerializer serializer)
+    public override Requirement[] Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
     {
-        var array = JArray.Load(reader);
+        using var document = JsonDocument.ParseValue(ref reader);
+        return ReadRequirements(document.RootElement.EnumerateArray());
+    }
+
+    internal static Requirement[] ReadRequirements(IEnumerable<JsonElement> tokens)
+    {
         var result = new List<Requirement>();
 
-        foreach (var token in array)
+        foreach (var token in tokens)
         {
-            if (token.Type != JTokenType.Object)
+            if (token.ValueKind != JsonValueKind.Object || !token.TryGetProperty("type", out var typeProperty))
             {
                 continue;
             }
 
-            var jsonObject = (JObject)token;
-            var typeName = jsonObject.Value<string>("type");
-            if (typeName == null)
+            var typeName = typeProperty.ToString();
+            if (!Enum.TryParse(typeName, true, out ERequirementType requirementType))
             {
+                LogHelper.LogWarn($"Unknown requirement type {typeName}");
                 continue;
             }
 
-            var found = Enum.TryParse(typeName, out ERequirementType requirementType);
-            if (!found)
+            var json = token.GetRawText();
+            var requirement = requirementType switch
             {
-                LogHelper.LogWarn($"Could not convert requirement type {typeName} to ERequirementType");
-            }
-
-            Requirement requirement = requirementType switch
-            {
-                ERequirementType.Area => new AreaRequirement(),
-                ERequirementType.BodyPartBuff => new BodyPartBuffRequirement(),
-                ERequirementType.GameVersion => new GameVersionRequirement(),
-                ERequirementType.Health => new HealthRequirement(),
-                ERequirementType.Item => new ItemRequirement(),
-                ERequirementType.QuestComplete => new QuestRequirement(),
-                ERequirementType.Resource => new ResourceRequirement(),
-                ERequirementType.Skill => new SkillRequirement(),
-                ERequirementType.Tool => new ToolRequirement(),
-                ERequirementType.TraderLoyalty => new TraderLoyaltyRequirement(),
-                ERequirementType.TraderUnlock => new TraderUnlockRequirement(),
+                ERequirementType.Area => ReadRequirement<AreaRequirement>(json),
+                ERequirementType.BodyPartBuff => ReadRequirement<BodyPartBuffRequirement>(json),
+                ERequirementType.GameVersion => ReadRequirement<GameVersionRequirement>(json),
+                ERequirementType.Health => ReadRequirement<HealthRequirement>(json),
+                ERequirementType.Item => ReadRequirement<ItemRequirement>(json),
+                ERequirementType.QuestComplete => ReadRequirement<QuestRequirement>(json),
+                ERequirementType.Resource => ReadRequirement<ResourceRequirement>(json),
+                ERequirementType.Skill => ReadRequirement<SkillRequirement>(json),
+                ERequirementType.Tool => ReadRequirement<ToolRequirement>(json),
+                ERequirementType.TraderLoyalty => ReadRequirement<TraderLoyaltyRequirement>(json),
+                ERequirementType.TraderUnlock => ReadRequirement<TraderUnlockRequirement>(json),
                 _ => null,
             };
 
             if (requirement == null)
             {
-                return null;
+                LogHelper.LogWarn($"Could not read requirement type {typeName}");
+                continue;
             }
 
-            serializer.Populate(jsonObject.CreateReader(), requirement);
             result.Add(requirement);
         }
 
         return result.ToArray();
     }
 
-    public override void WriteJson(JsonWriter writer, object value, JsonSerializer serializer)
+    private static Requirement? ReadRequirement<T>(string json) where T : Requirement
     {
-        serializer.Serialize(writer, value);
+        return NativeJson.DeserializeObject(json, Il2CppType.Of<T>(), EftJsonConverters.SerializerSettings)?.Cast<T>();
     }
 
-    public override bool CanConvert(Type objectType)
+    public override void Write(Utf8JsonWriter writer, Requirement[] value, JsonSerializerOptions options)
     {
-        return objectType == typeof(Requirement[]);
+        JsonSerializer.Serialize(writer, WriteRequirements(value), options);
+    }
+
+    internal static JsonElement[] WriteRequirements(IEnumerable<Requirement> requirements)
+    {
+        return requirements
+            .Select(requirement => JsonElement.Parse(NativeJson.SerializeObject(requirement, EftJsonConverters.SerializerSettings)))
+            .ToArray();
     }
 }

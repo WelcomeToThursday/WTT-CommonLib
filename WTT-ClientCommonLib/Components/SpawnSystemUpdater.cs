@@ -1,32 +1,22 @@
 ﻿using System;
 using UnityEngine;
-using WTTClientCommonLib.CommandProcessor;
 using WTTClientCommonLib.Helpers;
 
 namespace WTTClientCommonLib.Components;
 
-public class SpawnSystemUpdater : MonoBehaviour
+public class SpawnSystemUpdater(IntPtr pointer) : MonoBehaviour(pointer)
 {
-    private readonly SpawnCommands _spawnCommands;
-
-    public SpawnSystemUpdater()
+    private void Start()
     {
-        _spawnCommands = WTTClientCommonLib.Instance.SpawnCommands;
+        WTTClientCommonLib.Instance.StartClient();
     }
 
     private void Update()
     {
         try
         {
-            _spawnCommands.UpdateEditMode();
-
-            if (_spawnCommands.IsEditing)
-            {
-                if (_spawnCommands.LastSpawnedObject != null)
-                {
-                    var pos = _spawnCommands.LastSpawnedObject.transform.position;
-                }
-            }
+            WTTClientCommonLib.UpdateLocalPlayer();
+            WTTClientCommonLib.Instance.SpawnCommands.UpdateEditMode();
         }
         catch (Exception ex)
         {

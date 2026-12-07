@@ -1,8 +1,9 @@
-﻿using System.Collections.Generic;
+using System;
+using System.Collections.Generic;
 using UnityEngine;
 using WTTClientCommonLib.Helpers;
 
-public class AudioClipCache : MonoBehaviour
+public class AudioClipCache(IntPtr pointer) : MonoBehaviour(pointer)
 {
     private Dictionary<string, AudioClip> _clipMap = [];
     private Dictionary<string, float[]> _audioDataMap = [];

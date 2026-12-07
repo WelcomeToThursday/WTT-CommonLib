@@ -5,7 +5,8 @@ using System.Threading.Tasks;
 using BepInEx.Logging;
 using EFT;
 using EFT.UI.DragAndDrop;
-using SPT.Custom.Utils;
+using Il2CppInterop.Runtime;
+using SPTushonka.Custom.Utils;
 using UnityEngine;
 using WTTClientCommonLib.Helpers;
 using WTTClientCommonLib.Models;
@@ -55,7 +56,7 @@ public class ResourceLoader(ManualLogSource logger, AssetLoader assetLoader)
         }
     }
 
-    public async Task RegisterAudioBundlesAsync(List<string> audioBundleKeys)
+    public Task RegisterAudioBundlesAsync(List<string> audioBundleKeys)
     {
         try
         {
@@ -63,7 +64,7 @@ public class ResourceLoader(ManualLogSource logger, AssetLoader assetLoader)
 
             if (BundleManager.Bundles.Keys.Count == 0)
             {
-                await BundleManager.DownloadManifest();
+                BundleManager.DownloadManifest();
             }
 
             foreach (var bundleKey in audioBundleKeys)
@@ -91,9 +92,10 @@ public class ResourceLoader(ManualLogSource logger, AssetLoader assetLoader)
                         continue;
                     }
 
-                    var clips = bundle.LoadAllAssets<AudioClip>();
-                    foreach (var clip in clips)
+                    var clips = bundle.LoadAllAssets(Il2CppType.Of<AudioClip>());
+                    foreach (var asset in clips)
                     {
+                        var clip = asset.Cast<AudioClip>();
                         clip.LoadAudioData();
                         ClipCache.CacheAudioClip(clip.name, clip);
                         LogHelper.LogDebug($"[AudioManager] Cached audio: {clip.name}");
@@ -113,6 +115,8 @@ public class ResourceLoader(ManualLogSource logger, AssetLoader assetLoader)
         {
             LogHelper.LogError($"[AudioManager] Error registering audio bundles: {ex}");
         }
+
+        return Task.CompletedTask;
     }
 
     public async Task LoadAudioManifestFromServer()
@@ -434,7 +438,7 @@ public class ResourceLoader(ManualLogSource logger, AssetLoader assetLoader)
             }
 
             var loadedCount = 0;
-            var gameObjects = bundle.LoadAllAssets<GameObject>();
+            var gameObjects = bundle.LoadAllAssets(Il2CppType.Of<GameObject>());
             if (gameObjects == null || gameObjects.Length == 0)
             {
                 logger.LogWarning($"No GameObjects loaded from bundle: {bundleName}");
@@ -442,8 +446,9 @@ public class ResourceLoader(ManualLogSource logger, AssetLoader assetLoader)
 
             if (gameObjects != null)
             {
-                foreach (var prefab in gameObjects)
+                foreach (var asset in gameObjects)
                 {
+                    var prefab = asset?.TryCast<GameObject>();
                     if (prefab == null)
                     {
                         logger.LogWarning("Encountered null prefab in bundle.");

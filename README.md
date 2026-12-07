@@ -5,6 +5,7 @@ A comprehensive modding library for SPT that simplifies adding custom content to
 ## Table of Contents
 - [Features](#features)
 - [Installation](#installation)
+- [Building for SPT 5.0](#building-for-spt-50)
 - [Quick Start](#quick-start)
 - [Available Server Services](#available-server-services)
   - [CustomItemServiceExtended](#customitemserviceextended)
@@ -47,7 +48,7 @@ A comprehensive modding library for SPT that simplifies adding custom content to
 
 1. Download WTT-CommonLib from GitHub or SPT Forge
 2. Open the .7z file
-3. Drag the SPT and BepInEx folders into your main SPT directory (the one that contains EscapeFromTarkov.exe)
+3. Copy the SPT_Runtime and BepInEx folders into the directory containing EscapeFromTarkov.exe
 
 **FOR MOD AUTHORS**
 
@@ -60,6 +61,24 @@ SERVER
 CLIENT
 1. Download the latest Nuget Package for WTT-ClientCommonLib through your preferred IDE
 2. Add `[BepInDependency("com.wtt.commonlib")]` at the top of your main plugin .cs file.
+
+## Building for SPT 5.0
+
+Install the .NET 10 SDK. BepInXDX loads the plugin on CoreCLR alongside Tarkov's IL2CPP runtime. The solution restores the client game, loader, and server references from the [Tushonka NuGet feed](https://nuget.sp-tushonka.com/). It also uses the keyboard shortcut assembly bundled with the installed SPT 5.0 Configuration Manager.
+
+```powershell
+dotnet build WTT-CommonLib.sln -c Release
+```
+
+The build looks for the SPT installation three directories above the client project. Set `-p:SptRoot="C:\Games\SPT"` for a checkout elsewhere. Build output is staged in the repository's `Build/BepInEx` and `Build/SPT_Runtime` directories.
+
+For BepInXDX 6.0.0-be.65, use the locally generated IL2CPP references to match the installed Il2CppInterop version. The first client launch generates these assemblies.
+
+```powershell
+dotnet build WTT-CommonLib.sln -c Release -p:UseInstalledClientReferences=true
+```
+
+Set `-p:DeployToSpt=true` to copy the output into the SPT installation. This also selects installed client references by default. The 5.0 solution build skips the Fika adapter.
 
 ## Quick Start
 
@@ -74,30 +93,30 @@ using Range = SemanticVersioning.Range;
 
 namespace YourModName;
 
-public record ModMetadata : AbstractModMetadata
+public record ModMetadata : IModMetadata
 {
-    public override string ModGuid { get; init; } = "com.yourname.yourmod";
-    public override string Name { get; init; } = "Your Mod Name";
-    public override string Author { get; init; } = "Your Name";
-    public override SemanticVersioning.Version Version { get; init; } = new("1.0.0");
-    public override Range SptVersion { get; init; } = new("~4.0.1");
-    public override string License { get; init; } = "MIT";
-    public override bool? IsBundleMod { get; init; } = true;
-    public override Dictionary<string, Range>? ModDependencies { get; init; } = new()
+    public bool HasPrepatcher { get; init; }
+    public string ModGuid { get; init; } = "com.yourname.yourmod";
+    public string Name { get; init; } = "Your Mod Name";
+    public string Author { get; init; } = "Your Name";
+    public SemanticVersioning.Version Version { get; init; } = new("1.0.0");
+    public Range SptVersion { get; init; } = new(">=5.0.0-0 <5.1.0");
+    public string License { get; init; } = "MIT";
+    public Dictionary<string, Range>? ModDependencies { get; init; } = new()
     {
-        { "com.wtt.commonlib", new Range("~2.0.0") }
+        { "com.wtt.commonlib", new Range("~3.0.7") }
     };
-    public override string? Url { get; init; }
-    public override List<string>? Contributors { get; init; }
-    public override List<string>? Incompatibilities { get; init; }
+    public string? Url { get; init; }
+    public List<string>? Contributors { get; init; }
+    public List<string>? Incompatibilities { get; init; }
 }
 
-[Injectable(TypePriority = OnLoadOrder.PostDBModLoader + 2)]
+[Injectable(TypePriority = OnLoadOrder.GameCallbacks + 2)]
 public class YourMod(
     WTTServerCommonLib.WTTServerCommonLib wttCommon
 ) : IOnLoad
 {
-    public async Task OnLoad()
+    public async Task OnLoadAsync(CancellationToken cancellationToken)
     {
 
         // Get your current assembly
@@ -115,7 +134,7 @@ public class YourMod(
 
 ### Key Points:
 - Inject `WTTServerCommonLib.WTTServerCommonLib` through the constructor
-- Set `TypePriority = OnLoadOrder.PostDBModLoader + 2` to load after the database
+- Set `TypePriority = OnLoadOrder.GameCallbacks + 2` to load after the database
 - Pass your current assembly to utilize any of the public services available
 
 ---
@@ -1059,7 +1078,7 @@ db/CustomStaticSpawns/
 **5. Register in your mod's OnLoad**
 
 ```csharp
-public async Task OnLoad()
+public async Task OnLoadAsync(CancellationToken cancellationToken)
 {
     await wttCommon.CustomStaticSpawnService.CreateCustomStaticSpawns(assembly);
 }
@@ -1545,7 +1564,7 @@ YourMod/
 **4. Register in your mod's OnLoad**
 
 ```csharp
-public async Task OnLoad()
+public async Task OnLoadAsync(CancellationToken cancellationToken)
 {
     // List your audio bundle paths to be sent to the client
     internal static readonly List<string> AudioBundleKeys = new()
@@ -1873,12 +1892,12 @@ db/CustomItems/item_using_custom_parent.jsonc
 
 #### Server
 ```c#
-[Injectable(TypePriority = OnLoadOrder.PostDBModLoader + 2)]
+[Injectable(TypePriority = OnLoadOrder.GameCallbacks + 2)]
 public class CustomParentModExample(
     WTTServerCommonLib.WTTServerCommonLib wttCommon,
     DatabaseService databaseService) : IOnLoad
 {
-    public async Task OnLoad()
+    public async Task OnLoadAsync(CancellationToken cancellationToken)
     {
         Assembly assembly = Assembly.GetExecutingAssembly();
 
@@ -1894,6 +1913,9 @@ public class CustomParentModExample(
 ```
 
 #### Client
+
+The custom classes in this example target SPT 4.x. SPT 5.0 custom item and template classes require IL2CPP-compatible constructors and registration.
+
 ```c#
 // register our parent to a client-side runtime class
 [CustomParent("69ea063bddcf283e70c13532", typeof(CustomExampleItem), typeof(CustomExampleItemTemplate))]
@@ -1949,6 +1971,8 @@ MyWeaponMod/
 
 ### CustomTemplateIdToObjectService
 
+The plugin entry point in this example targets BepInXDX. The custom item and template class definitions use the SPT 4.x API and require an IL2CPP port before use.
+
 **Purpose**: Allows other mods to register custom items and template, enabling the game to properly instantiate custom item types
 
 **Usage**:
@@ -1956,6 +1980,7 @@ MyWeaponMod/
 ```csharp
 using System.Collections.Generic;
 using BepInEx;
+using BepInEx.Unity.IL2CPP;
 using EFT.InventoryLogic;
 
 // Reference to the Client Common Lib - USE THE NUGET PACKAGE!
@@ -1965,9 +1990,9 @@ namespace YOURMOD
 {
     [BepInDependency("com.wtt.commonlib")]
     [BepInPlugin("com.YOURMOD.Core", "YOURMOD", "1.0")]
-    internal class YOURMOD : BaseUnityPlugin
+    internal class YOURMOD : BasePlugin
     {
-        internal void Awake()
+        public override void Load()
         {
             CustomTemplateIdToObjectService.AddNewTemplateIdToObjectMapping(MyCustomItems.CustomMappings);
         }
@@ -2098,27 +2123,27 @@ using Path = System.IO.Path;
 
 namespace YOURMOD.Server;
 
-public record ModMetadata : AbstractModMetadata
+public record ModMetadata : IModMetadata
 {
-    public override string ModGuid { get; init; } = "com.YOURNAME.YOURMOD-Server";
-    public override string Name { get; init; } = "YOURMOD-Server";
-    public override string Author { get; init; } = "YourName";
-    public override List<string>? Contributors { get; init; } = null;
-    public override SemanticVersioning.Version Version { get; init; } = new("1.0.0");
-    public override Range SptVersion { get; init; } = new("~4.0.2");
-    public override List<string>? Incompatibilities { get; init; }
-    public override Dictionary<string, Range>? ModDependencies { get; init; }
-    public override string? Url { get; init; }
-    public override bool? IsBundleMod { get; init; } = true;
-    public override string License { get; init; } = "MIT";
+    public bool HasPrepatcher { get; init; }
+    public string ModGuid { get; init; } = "com.YOURNAME.YOURMOD-Server";
+    public string Name { get; init; } = "YOURMOD-Server";
+    public string Author { get; init; } = "YourName";
+    public List<string>? Contributors { get; init; } = null;
+    public SemanticVersioning.Version Version { get; init; } = new("1.0.0");
+    public Range SptVersion { get; init; } = new(">=5.0.0-0 <5.1.0");
+    public List<string>? Incompatibilities { get; init; }
+    public Dictionary<string, Range>? ModDependencies { get; init; }
+    public string? Url { get; init; }
+    public string License { get; init; } = "MIT";
 }
 
-[Injectable(TypePriority = OnLoadOrder.PostDBModLoader + 2)]
+[Injectable(TypePriority = OnLoadOrder.GameCallbacks + 2)]
 public class YOURMODServer(
     WTTServerCommonLib.WTTServerCommonLib wttCommon,
     DatabaseService databaseService) : IOnLoad
 {
-    public async Task OnLoad()
+    public async Task OnLoadAsync(CancellationToken cancellationToken)
     {
         Assembly assembly = Assembly.GetExecutingAssembly();
         var itemsDb = databaseService.GetTables().Templates.Items;

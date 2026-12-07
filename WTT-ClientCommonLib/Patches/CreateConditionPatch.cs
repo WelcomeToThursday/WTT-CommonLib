@@ -1,7 +1,7 @@
-﻿using System.Reflection;
+using System.Reflection;
 using EFT.Quests;
 using HarmonyLib;
-using SPT.Reflection.Patching;
+using SPTushonka.Reflection.Patching;
 using WTTClientCommonLib.Components;
 
 namespace WTTClientCommonLib.Patches;
@@ -16,15 +16,9 @@ public class CreateConditionPatch : ModulePatch
     [PatchPrefix]
     public static bool Prefix(Condition condition, ref ConditionProgressChecker __result)
     {
-        if (condition is ConditionSalvage salvage)
+        if (condition?.TryCast<ConditionSalvage>() is { } salvage)
         {
             __result = new SalvageConditionChecker(salvage);
-            return false;
-        }
-
-        if (condition is ConditionLeaveItemAtLocation leaveitem)
-        {
-            __result = new LeaveItemAtLocationChecker(leaveitem);
             return false;
         }
 

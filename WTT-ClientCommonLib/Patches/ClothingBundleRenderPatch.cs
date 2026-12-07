@@ -1,15 +1,16 @@
-﻿using System;
+using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Reflection;
-using System.Threading.Tasks;
-using Diz.Jobs;
 using EFT;
 using EFT.Customization;
 using HarmonyLib;
-using SPT.Reflection.Patching;
+using SPTushonka.Reflection.Patching;
 using UnityEngine;
 using WTTClientCommonLib.Helpers;
 using Object = UnityEngine.Object;
+using NativeTask = Il2CppSystem.Threading.Tasks;
+using RenderModelResult = IconCreatorBase<EFT.Customization.CustomizationClothing, EFT.Customization.ClothingIcon>.RenderModelResult;
 
 namespace WTTClientCommonLib.Patches;
 
@@ -25,7 +26,7 @@ internal class ClothingBundleRendererPatch : ModulePatch
         ClothingIconCreator __instance,
         CustomizationClothing clothing,
         IconCreatorBase<CustomizationClothing, ClothingIcon>.SpriteFactory spriteFactory,
-        ref Task<IconCreatorBase<CustomizationClothing, ClothingIcon>.RenderModelResult> __result
+        ref NativeTask.Task<RenderModelResult> __result
     )
     {
         try
@@ -102,8 +103,9 @@ internal class ClothingBundleRendererPatch : ModulePatch
                 }
             }
 
-            // Use the parent object for rendering and skip the original method
-            __result = CompleteRendering(__instance, spriteFactory, parentObject, asset);
+            var completion = new NativeTask.TaskCompletionSource<RenderModelResult>();
+            WTTClientCommonLib.Instance.RunCoroutine(CompleteRendering(__instance, spriteFactory, parentObject, asset, completion));
+            __result = completion.Task;
             return false;
         }
         catch (Exception e)
@@ -113,27 +115,28 @@ internal class ClothingBundleRendererPatch : ModulePatch
         }
     }
 
-    private static async Task<IconCreatorBase<CustomizationClothing, ClothingIcon>.RenderModelResult> CompleteRendering(
+    private static IEnumerator CompleteRendering(
         ClothingIconCreator instance,
         IconCreatorBase<CustomizationClothing, ClothingIcon>.SpriteFactory spriteFactory,
         GameObject parentObject,
-        GameObject asset
+        GameObject asset,
+        NativeTask.TaskCompletionSource<RenderModelResult> completion
     )
     {
+        while (instance._containerIsBusy)
+        {
+            yield return null;
+        }
+
         var originalGameObject = instance._clothingMeshContainer;
         var originalMeshFilter = instance._filter;
         var originalMeshRenderer = instance._renderer;
+        Mesh? boundsMesh = null;
+        var renderResult = new RenderModelResult();
 
+        instance._containerIsBusy = true;
         try
         {
-            // Wait if already rendering
-            while (instance._containerIsBusy)
-            {
-                await JobScheduler.Yield();
-            }
-
-            instance._containerIsBusy = true;
-
             // Ensure the parent object is active
             if (!parentObject.activeSelf)
             {
@@ -213,15 +216,14 @@ internal class ClothingBundleRendererPatch : ModulePatch
             if (validMeshCount == 0)
             {
                 Logger.LogWarning("No valid meshes found for rendering");
-                instance._containerIsBusy = false;
-                return default;
+                yield break;
             }
 
             // Temporarily replace the instance's GameObject with our multi-mesh object
             instance._clothingMeshContainer = parentObject;
 
             // Create a dummy mesh with the combined bounds
-            var boundsMesh = new Mesh { bounds = combinedBounds };
+            boundsMesh = new Mesh { bounds = combinedBounds };
 
             var parentMeshFilter = parentObject.AddComponent<MeshFilter>();
             parentMeshFilter.sharedMesh = boundsMesh;
@@ -235,16 +237,32 @@ internal class ClothingBundleRendererPatch : ModulePatch
             var pivot = asset?.GetComponent<PreviewPivot>();
 
             // Use the sprite factory with our multi-mesh object
-            var result = await spriteFactory(parentObject, pivot);
+            var renderTask = spriteFactory.Invoke(parentObject, pivot);
+            while (!renderTask.IsCompleted)
+            {
+                yield return null;
+            }
 
-            instance._containerIsBusy = false;
+            if (renderTask.IsCanceled)
+            {
+                yield break;
+            }
 
-            // Restore the original GameObject and components
+            if (renderTask.IsFaulted)
+            {
+                Logger.LogError($"Clothing icon rendering failed: {renderTask.Exception}");
+                yield break;
+            }
+
+            renderResult = new RenderModelResult(renderTask.Result, true);
+        }
+        finally
+        {
             instance._clothingMeshContainer = originalGameObject;
             instance._filter = originalMeshFilter;
             instance._renderer = originalMeshRenderer;
+            instance._containerIsBusy = false;
 
-            // Clean up the temporary objects
             if (parentObject != null)
             {
                 Object.Destroy(parentObject);
@@ -255,23 +273,7 @@ internal class ClothingBundleRendererPatch : ModulePatch
                 Object.Destroy(boundsMesh);
             }
 
-            return new IconCreatorBase<CustomizationClothing, ClothingIcon>.RenderModelResult { sprite = result, zeroMipWasLoaded = true };
-        }
-        catch (Exception e)
-        {
-            instance._containerIsBusy = false;
-            instance._clothingMeshContainer = originalGameObject;
-            instance._filter = originalMeshFilter;
-            instance._renderer = originalMeshRenderer;
-
-            Logger.LogError($"Error in CompleteRendering: {e}");
-
-            if (parentObject != null)
-            {
-                Object.Destroy(parentObject);
-            }
-
-            return default;
+            completion.TrySetResult(renderResult);
         }
     }
 }

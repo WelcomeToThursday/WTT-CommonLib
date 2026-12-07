@@ -1,8 +1,8 @@
-﻿using System.Reflection;
+using System.Reflection;
 using EFT.Quests;
 using EFT.UI;
 using HarmonyLib;
-using SPT.Reflection.Patching;
+using SPTushonka.Reflection.Patching;
 using UnityEngine;
 using WTTClientCommonLib.Components;
 using WTTClientCommonLib.Services;
@@ -24,7 +24,7 @@ internal class SalvageQuestIconPatch : ModulePatch
             return;
         }
 
-        if (condition is ConditionSalvage)
+        if (condition.TryCast<ConditionSalvage>() != null)
         {
             var sprite = QuestIcons.SalvageSprite;
             if (sprite != null)

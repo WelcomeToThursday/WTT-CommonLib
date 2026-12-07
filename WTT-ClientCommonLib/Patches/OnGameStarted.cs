@@ -1,8 +1,8 @@
-﻿using System;
+using System;
 using System.Linq;
 using System.Reflection;
 using EFT;
-using SPT.Reflection.Patching;
+using SPTushonka.Reflection.Patching;
 using WTTClientCommonLib.Configuration;
 using WTTClientCommonLib.Helpers;
 using WTTClientCommonLib.Services;
@@ -23,18 +23,15 @@ internal class OnGameStarted : ModulePatch
         {
             var currentMap = __instance.LocationId;
             var questZones = QuestZones.GetZones();
-            if (questZones == null || questZones.Count == 0)
+            if (questZones is { Count: > 0 })
             {
-                LogHelper.LogDebug("No zones data loaded; skipping initialization.");
-                return;
+                var validZones = questZones
+                    .Where(zone => string.Equals(zone.ZoneLocation, currentMap, StringComparison.OrdinalIgnoreCase))
+                    .ToList();
+
+                ZoneConfigManager.ExistingQuestZones = validZones;
+                QuestZones.CreateZones(validZones);
             }
-
-            var validZones = questZones
-                .Where(zone => string.Equals(zone.ZoneLocation, currentMap, StringComparison.OrdinalIgnoreCase))
-                .ToList();
-
-            ZoneConfigManager.ExistingQuestZones = validZones;
-            QuestZones.CreateZones(validZones);
 
             var player = __instance.MainPlayer;
             if (player == null)

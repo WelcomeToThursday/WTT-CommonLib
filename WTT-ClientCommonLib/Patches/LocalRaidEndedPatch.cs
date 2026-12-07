@@ -1,10 +1,8 @@
-﻿using System.Collections.Generic;
 using System.Reflection;
 using Comfort.Common;
 using EFT;
 using HarmonyLib;
-using JsonType;
-using SPT.Reflection.Patching;
+using SPTushonka.Reflection.Patching;
 using WTTClientCommonLib.Components;
 
 namespace WTTClientCommonLib.Patches;
@@ -13,20 +11,11 @@ internal class LocalRaidEndedPatch : ModulePatch
 {
     protected override MethodBase GetTargetMethod()
     {
-        return AccessTools.Method(
-            typeof(EftClientBackendSession),
-            "LocalRaidEnded",
-            new[] { typeof(LocalRaidSettings), typeof(SessionResult), typeof(FlatItem[]), typeof(Dictionary<string, FlatItem[]>) }
-        );
+        return AccessTools.Method(typeof(EftClientBackendSession), nameof(EftClientBackendSession.LocalRaidEnded));
     }
 
     [PatchPostfix]
-    public static void Postfix(
-        LocalRaidSettings settings,
-        SessionResult results,
-        FlatItem[] lostInsuredItems,
-        Dictionary<string, FlatItem[]> transferItems
-    )
+    public static void Postfix()
     {
         var world = Singleton<GameWorld>.Instance;
         var player = world?.MainPlayer;

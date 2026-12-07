@@ -1,9 +1,11 @@
 using System.Reflection;
 using EFT;
+using EFT.Expansions;
+using EFT.SeasonalRewards;
 using EFT.UI;
 using EFT.UI.Matchmaker;
 using HarmonyLib;
-using SPT.Reflection.Patching;
+using SPTushonka.Reflection.Patching;
 using WTTClientCommonLib.Services;
 
 namespace WTTClientCommonLib.Patches;
@@ -17,7 +19,13 @@ public class MenuLoadedPatch : ModulePatch
         return AccessTools.Method(
             typeof(MenuScreen),
             nameof(MenuScreen.Show),
-            [typeof(Profile), typeof(MatchmakerPlayersController), typeof(ESessionMode)]
+            [
+                typeof(MatchmakerPlayersController),
+                typeof(ExpansionsPlayerInfo),
+                typeof(GameModeDescriptor),
+                typeof(Profile),
+                typeof(SeasonalRewardController),
+            ]
         );
     }
 

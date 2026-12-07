@@ -1,4 +1,6 @@
-﻿using UnityEngine;
+using System;
+using UnityEngine;
+using WTTClientCommonLib.Helpers;
 using WTTClientCommonLib.Configuration;
 
 namespace WTTClientCommonLib.Components;
@@ -10,7 +12,7 @@ public enum RadioLocation
     RestSpace,
 }
 
-public class HideoutRadioStateTracker : MonoBehaviour
+public class HideoutRadioStateTracker(IntPtr pointer) : MonoBehaviour(pointer)
 {
     public RadioLocation Location { get; private set; }
     public bool HasPlayedFirstEntranceAudio { get; set; }

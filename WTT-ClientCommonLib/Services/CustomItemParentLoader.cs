@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
+using System.Text.Json;
 using System.Threading.Tasks;
 using EFT.InventoryLogic;
 using WTTClientCommonLib.Attributes;
@@ -13,7 +14,6 @@ public class CustomItemParentLoader
 {
     public static CustomItemParentLoader Instance;
 
-    private Dictionary<string, ItemTemplate> _customParents = [];
     private bool _parentsRegistered = false;
 
     public CustomItemParentLoader()
@@ -30,11 +30,11 @@ public class CustomItemParentLoader
     {
         try
         {
-            var parentData = Helpers.Utils.Get<Dictionary<string, ItemTemplate>>("/wttcommonlib/parents/custom/get");
+            var parentData = Helpers.Utils.Get<Dictionary<string, JsonElement>>("/wttcommonlib/parents/custom/get");
 
             if (parentData != null)
             {
-                _customParents = parentData;
+                LogHelper.LogDebug($"Received {parentData.Count} custom parent definitions from the server");
             }
             else
             {
@@ -55,7 +55,10 @@ public class CustomItemParentLoader
             return;
         }
 
-        var assemblies = AppDomain.CurrentDomain.GetAssemblies();
+        var attributeAssembly = typeof(CustomParent).Assembly;
+        var attributeAssemblyName = attributeAssembly.GetName().Name;
+        var assemblies = AppDomain.CurrentDomain.GetAssemblies()
+            .Where(assembly => assembly == attributeAssembly || assembly.GetReferencedAssemblies().Any(reference => reference.Name == attributeAssemblyName));
         List<CustomParent> customParents = [];
         List<TemplateIdToObjectType> mappings = [];
 

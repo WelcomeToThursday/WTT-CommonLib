@@ -1,5 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
+using System;
 using System.Linq;
 using System.Reflection;
 using System.Threading.Tasks;
@@ -13,7 +12,7 @@ using EFT.Quests;
 using EFT.UI;
 using HarmonyLib;
 using JsonType;
-using SPT.Reflection.Patching;
+using SPTushonka.Reflection.Patching;
 using WTTClientCommonLib.Components;
 using WTTClientCommonLib.Helpers;
 
@@ -21,81 +20,121 @@ namespace WTTClientCommonLib.Patches;
 
 internal class GetActionsPatch : ModulePatch
 {
-    private static ConditionProgressChecker _activeSalvageChecker;
-
     protected override MethodBase GetTargetMethod()
     {
-        return AccessTools.FirstMethod(
+        return AccessTools.Method(
             typeof(InteractionContextHelper),
-            x => x.Name == nameof(InteractionContextHelper.GetAvailableActions) && x.GetParameters()[0].Name == "owner"
+            nameof(InteractionContextHelper.GetAvailableActions),
+            [typeof(GamePlayerOwner), typeof(PlaceItemTrigger)]
         );
     }
 
-    [PatchPrefix]
-    public static bool PatchPrefix(object[] __args, ref AvailableInteractionState __result)
+    [PatchPostfix]
+    public static void Postfix(GamePlayerOwner owner, PlaceItemTrigger itemTrigger, ref AvailableInteractionState? __result)
     {
-        var owner = (GamePlayerOwner)__args[0];
-        var interactive = __args[1];
-
         var player = owner.Player;
-        if (interactive is TriggerWithId trigger && trigger.TryGetTimeRestrictions(out var restrictions))
+        if (!IsZoneAvailable(player, itemTrigger))
         {
-            var hour = player.GameWorld.GameDateTime.Calculate().Hour;
-            return Enumerable.Range(restrictions!.from, restrictions.to).Contains(hour);
-            ;
+            __result = null;
+            return;
         }
 
-        if (interactive is not SalvageItemTrigger salvageTrigger)
+        if (__result?.Actions is { Count: > 0 } || player.QuestController?.Quests is not { } quests)
+        {
+            return;
+        }
+
+        foreach (var checker in ZoneConditionLookup.GetCheckers(quests, itemTrigger.Id, nestedOnly: true))
+        {
+            if (checker.Condition.TryCast<ConditionLeaveItemAtLocation>() is not { } condition)
+            {
+                continue;
+            }
+
+            // Use the game's item matcher and placement action for nested objectives.
+            var context = new InteractionContextHelper.__c__DisplayClass8_0
+            {
+                owner = owner,
+                resultLeaveItem = condition,
+                itemTrigger = itemTrigger,
+            };
+            var matcher = new InteractionContextHelper.__c__DisplayClass8_1
+            {
+                conditionZone = condition,
+                field_Public___c__DisplayClass8_0_0 = context,
+            };
+            foreach (var item in player.Inventory.GetPlayerItems(EPlayerItems.InRaidItems))
+            {
+                if (!matcher.Method_Internal_Boolean_Item_PDM_0(item))
+                {
+                    continue;
+                }
+
+                context.resultItem = item;
+                var placement = new InteractionContextHelper.__c__DisplayClass8_2
+                {
+                    field_Public___c__DisplayClass8_0_0 = context,
+                };
+                __result = new AvailableInteractionState
+                {
+                    Actions = new Il2CppSystem.Collections.Generic.List<InteractionAction>
+                    {
+                        new() { Name = "place".Localized(null), Action = (Action)placement._GetAvailableActions_b__1 },
+                    },
+                };
+                return;
+            }
+        }
+    }
+
+    private static bool IsZoneAvailable(Player player, TriggerWithId trigger)
+    {
+        if (!trigger.TryGetTimeRestrictions(out var restrictions))
         {
             return true;
         }
 
-        var inventoryController = player.InventoryController as InventoryController;
+        var hour = player.GameWorld.GameDateTime.Calculate().Hour;
+        return hour >= restrictions!.from && (long)hour < (long)restrictions.from + restrictions.to;
+    }
+
+    internal static AvailableInteractionState? GetSalvageActions(GamePlayerOwner owner, SalvageItemTrigger salvageTrigger)
+    {
+        var player = owner.Player;
+        if (!IsZoneAvailable(player, salvageTrigger))
+        {
+            return null;
+        }
+
+        var inventoryController = player.InventoryController?.TryCast<InventoryController>();
         if (inventoryController == null)
         {
             LogHelper.LogError("InventoryController is null");
-            return true;
+            return null;
         }
 
         var questBook = player.QuestController?.Quests;
         if (questBook == null)
         {
-            __result = null;
-            return true;
+            return null;
         }
 
-        _activeSalvageChecker = null;
-        ConditionProgressChecker activeChecker = null;
-
-        foreach (var cpc in questBook.GetConditionHandlersByZone<ConditionZone>(salvageTrigger.Id))
+        if (!ZoneConditionLookup.GetCheckers(questBook, salvageTrigger.Id)
+            .Any(checker => checker.Condition?.TryCast<ConditionSalvage>() != null))
         {
-            if (cpc.Condition is not ConditionSalvage)
+            return null;
+        }
+
+        var actions = new Il2CppSystem.Collections.Generic.List<InteractionAction>
+        {
+            new()
             {
-                continue;
-            }
-
-            if (cpc.CurrentValue < cpc.Condition.value)
-            {
-                activeChecker = cpc;
-                break;
-            }
-        }
-
-        if (activeChecker == null)
-        {
-            __result = null;
-            return false;
-        }
-
-        _activeSalvageChecker = activeChecker;
-
-        var actions = new List<InteractionAction>
-        {
-            new() { Name = "SALVAGE_ZONE".Localized(null), Action = () => StartSalvage(owner, salvageTrigger, inventoryController) },
+                Name = "SALVAGE_ZONE".Localized(null),
+                Action = (Action)(() => StartSalvage(owner, salvageTrigger, inventoryController)),
+            },
         };
 
-        __result = new AvailableInteractionState { Actions = actions };
-        return false;
+        return new AvailableInteractionState { Actions = actions };
     }
 
     private static void StartSalvage(GamePlayerOwner owner, SalvageItemTrigger trigger, InventoryController inventoryController)
@@ -115,7 +154,7 @@ internal class GetActionsPatch : ModulePatch
             return;
         }
 
-        if (player.CurrentState is not IdlePlayerState)
+        if (player.CurrentState?.TryCast<IdlePlayerState>() == null)
         {
             NotificationManager.DisplaySingletonWarningNotification("CANT_SALVAGE_WHILE_MOVING".Localized(null));
             return;
@@ -141,7 +180,7 @@ internal class GetActionsPatch : ModulePatch
             owner.ClearInteractionState();
             await ApplySalvageAsync(trigger, requiredItem, inventoryController, owner);
         }
-        state.Plant(isSilent, isMultitool, time, OnPlantComplete);
+        state.Plant(isSilent, isMultitool, time, (Action<bool>)OnPlantComplete);
     }
 
     private static async Task ApplySalvageAsync(
@@ -151,7 +190,6 @@ internal class GetActionsPatch : ModulePatch
         GamePlayerOwner owner
     )
     {
-        _activeSalvageChecker = null;
         var player = owner.Player;
         var itemUiContext = ItemUiContext.Instance;
 
@@ -226,18 +264,34 @@ internal class GetActionsPatch : ModulePatch
                     Singleton<ItemFactory>.Instance.FlatItemsToTree(
                         flatArray,
                         false,
-                        new Dictionary<string, Item> { { fakeStash.Id, fakeStash } }
+                        new Il2CppSystem.Collections.Generic.Dictionary<string, Item> { { fakeStash.Id, fakeStash } }
                     );
 
                     foreach (var item in fakeGrid.Items.ToArray())
                     {
                         item.SpawnedInSession = true;
 
-                        IEnumerable<CompoundItem> targets = reward.ToQuestInventory
-                            ? new[] { inventoryController.Inventory.QuestRaidItems }.Where(c => c != null)
-                            : inventoryController.Inventory.Equipment.ToEnumerable().OfType<CompoundItem>();
+                        var targets = new Il2CppSystem.Collections.Generic.List<CompoundItem>();
+                        if (reward.ToQuestInventory)
+                        {
+                            var questInventory = inventoryController.Inventory.QuestRaidItems;
+                            if (questInventory != null)
+                            {
+                                targets.Add(questInventory);
+                            }
+                        }
+                        else
+                        {
+                            foreach (var equipment in inventoryController.Inventory.Equipment.ToEnumerable())
+                            {
+                                if (equipment?.TryCast<CompoundItem>() is { } compoundItem)
+                                {
+                                    targets.Add(compoundItem);
+                                }
+                            }
+                        }
 
-                        if (!targets.Any())
+                        if (targets.Count == 0)
                         {
                             LogHelper.LogError($"No in-raid targets for salvage reward {reward.ItemTpl}");
                             continue;
@@ -270,16 +324,13 @@ internal class GetActionsPatch : ModulePatch
 
         try
         {
+            ItemDroppedAtPlacePatch.CompleteZoneCondition(player, trigger.Id, salvage: true);
             player.RemoveTriggerZone(trigger);
             SalvageZoneTracker.Clear(player, trigger);
         }
         catch (Exception ex)
         {
             LogHelper.LogError($"Error removing salvage trigger: {ex}");
-        }
-        finally
-        {
-            _activeSalvageChecker = null;
         }
     }
 }

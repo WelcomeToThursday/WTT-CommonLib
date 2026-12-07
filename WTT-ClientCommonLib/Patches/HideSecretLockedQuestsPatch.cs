@@ -1,35 +1,69 @@
-﻿using System.Reflection;
+using System.Reflection;
 using EFT.Quests;
 using EFT.UI;
-using SPT.Reflection.Patching;
+using SPTushonka.Reflection.Patching;
 
 namespace WTTClientCommonLib.Patches;
 
 public class HideSecretLockedQuestsPatch : ModulePatch
 {
-    protected override MethodBase GetTargetMethod()
-    {
-        return typeof(QuestsListView).GetMethod(
-            "UpdateSingleQuestVisibility",
-            BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic
-        );
-    }
+    protected override MethodBase GetTargetMethod() =>
+        typeof(FlatQuestListDisplayView).GetMethod(nameof(FlatQuestListDisplayView.UpdateSingleQuestVisibility))!;
 
     [PatchPostfix]
-    private static void Postfix(QuestsListView __instance, QuestListItem questView)
+    private static void Postfix(QuestListItemView questView) => HideIfSecretAndLocked(questView);
+
+    internal static void HideIfSecretAndLocked(QuestListItemView view)
     {
-        if (questView == null || questView.Quest == null)
+        var quest = view?.Quest;
+        if (quest != null && quest.ServerOnly && quest.QuestStatus == EQuestStatus.Locked)
         {
-            return;
+            view!.gameObject.SetActive(false);
         }
+    }
+}
 
-        var quest = questView.Quest;
+internal class HideSecretLockedFlatQuestListPatch : ModulePatch
+{
+    protected override MethodBase GetTargetMethod() =>
+        typeof(FlatQuestListDisplayView).GetMethod(nameof(FlatQuestListDisplayView.UpdateVisibility))!;
 
-        var isSecretAndLocked = quest.Template.ServerOnly && quest.QuestStatus == EQuestStatus.Locked;
-
-        if (isSecretAndLocked)
+    [PatchPostfix]
+    private static void Postfix(FlatQuestListDisplayView __instance)
+    {
+        foreach (var view in __instance.GetSelectableQuestViews())
         {
-            questView.gameObject.SetActive(false);
+            HideSecretLockedQuestsPatch.HideIfSecretAndLocked(view);
+        }
+    }
+}
+
+internal class HideSecretLockedTierQuestListPatch : ModulePatch
+{
+    protected override MethodBase GetTargetMethod() =>
+        typeof(QuestAccessoryTierGroupView).GetMethod(nameof(QuestAccessoryTierGroupView.SyncQuestsList))!;
+
+    [PatchPostfix]
+    private static void Postfix(QuestAccessoryTierGroupView __instance)
+    {
+        foreach (var view in __instance.GetQuestViews())
+        {
+            HideSecretLockedQuestsPatch.HideIfSecretAndLocked(view);
+        }
+    }
+}
+
+internal class HideSecretLockedQuestChainListPatch : ModulePatch
+{
+    protected override MethodBase GetTargetMethod() =>
+        typeof(QuestAccessoryChainGroupView).GetMethod(nameof(QuestAccessoryChainGroupView.SyncChainsList))!;
+
+    [PatchPostfix]
+    private static void Postfix(QuestAccessoryChainGroupView __instance)
+    {
+        foreach (var view in __instance.GetQuestViews())
+        {
+            HideSecretLockedQuestsPatch.HideIfSecretAndLocked(view);
         }
     }
 }

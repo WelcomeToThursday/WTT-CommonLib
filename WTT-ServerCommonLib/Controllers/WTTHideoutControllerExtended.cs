@@ -120,7 +120,7 @@ public class WTTHideoutControllerExtended(
         // Variables for management of skill
         double craftingExpAmount = 0;
         var counterHoursCrafting = GetCustomSptHoursCraftingTaskConditionCounter(pmcData, recipe);
-        var totalCraftingHours = counterHoursCrafting.Value;
+        double totalCraftingHours = counterHoursCrafting.Value ?? 0;
 
         // Array of arrays of item + children
         List<List<Item>> itemAndChildrenToSendToPlayer = [];
@@ -147,7 +147,7 @@ public class WTTHideoutControllerExtended(
         }
 
         // Recipe has an `isEncoded` requirement for reward(s), Add `RecodableComponent` property
-        if (recipe.IsEncoded ?? false)
+        if (recipe.IsEncoded)
         {
             foreach (var rewardItems in itemAndChildrenToSendToPlayer)
             {
@@ -182,7 +182,7 @@ public class WTTHideoutControllerExtended(
         if (totalCraftingHours / hideoutConfig.HoursForSkillCrafting >= 1)
         {
             // Spent enough time crafting to get a bonus xp multiplier
-            var multiplierCrafting = Math.Floor(totalCraftingHours.Value / hideoutConfig.HoursForSkillCrafting);
+            var multiplierCrafting = Math.Floor(totalCraftingHours / hideoutConfig.HoursForSkillCrafting);
             craftingExpAmount += (hideoutConfig.CraftingExpForHoursOfCrafting * multiplierCrafting);
             totalCraftingHours -= hideoutConfig.HoursForSkillCrafting * multiplierCrafting;
         }
@@ -265,24 +265,27 @@ public class WTTHideoutControllerExtended(
             }
         }
 
-        area.LastRecipe = request.RecipeId;
+        if (area is not null)
+        {
+            area.LastRecipe = request.RecipeId;
+        }
 
         // Update profiles hours crafting value
-        counterHoursCrafting.Value = totalCraftingHours;
+        counterHoursCrafting.Value = (int)Math.Round(totalCraftingHours);
 
         // Continuous crafts have special handling in EventOutputHolder.updateOutputProperties()
         hideoutProduction.SptIsComplete = true;
-        hideoutProduction.SptIsContinuous = recipe.Continuous ?? false;
+        hideoutProduction.SptIsContinuous = recipe.Continuous;
 
         // Continuous recipes need the craft time refreshed as it gets created once on initial craft and stays the same regardless of what
         // production.json is set to
-        if (recipe.Continuous.GetValueOrDefault(false))
+        if (recipe.Continuous)
         {
             hideoutProduction.ProductionTime = hideoutHelper.GetAdjustedCraftTimeWithSkills(pmcData, recipe.Id, true);
         }
 
         // Flag normal (not continuous) crafts as complete
-        if (!recipe.Continuous ?? false)
+        else
         {
             hideoutProduction.InProgress = false;
         }

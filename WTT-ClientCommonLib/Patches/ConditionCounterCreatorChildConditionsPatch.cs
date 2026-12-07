@@ -1,29 +1,19 @@
-﻿using System.Reflection;
-using System.Runtime.Serialization;
 using EFT.Quests;
-using HarmonyLib;
-using SPT.Reflection.Patching;
 using WTTClientCommonLib.Components;
 
 namespace WTTClientCommonLib.Patches;
 
-internal class CounterCreatorChildConditionsPatch : ModulePatch
+internal static class CounterCreatorChildConditionsPatch
 {
-    protected override MethodBase GetTargetMethod()
+    public static void AddZoneChildren(ConditionCounterCreator counter)
     {
-        return AccessTools.Method(typeof(ConditionCounterCreator), "OnDeserializedMethod");
-    }
-
-    [PatchPostfix]
-    public static void Postfix(ConditionCounterCreator __instance, StreamingContext context)
-    {
-        var nested = __instance.Conditions;
+        var nested = counter.Conditions;
         if (nested == null || nested.Count == 0)
         {
             return;
         }
 
-        var childList = __instance.ChildConditions;
+        var childList = counter.ChildConditions;
         if (childList == null)
         {
             return;
@@ -36,7 +26,7 @@ internal class CounterCreatorChildConditionsPatch : ModulePatch
                 continue;
             }
 
-            if (cond is not ConditionSalvage && cond is not ConditionLeaveItemAtLocation)
+            if (cond.TryCast<ConditionSalvage>() == null && cond.TryCast<ConditionLeaveItemAtLocation>() == null)
             {
                 continue;
             }
