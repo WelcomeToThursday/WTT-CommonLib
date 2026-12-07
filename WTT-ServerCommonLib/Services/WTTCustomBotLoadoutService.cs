@@ -9,6 +9,7 @@ using SPTarkov.Server.Core.Models.Eft.Common.Tables;
 using SPTarkov.Server.Core.Models.Enums;
 using SPTarkov.Server.Core.Models.Spt.Tables;
 using SPTarkov.Server.Core.Utils;
+using WTTServerCommonLib.Constants;
 using WTTServerCommonLib.Helpers;
 using WTTServerCommonLib.Models;
 using Path = System.IO.Path;
@@ -71,6 +72,7 @@ public class WTTCustomBotLoadoutService(
 
     private void ApplyCustomBotLoadout(string botTypeName, CustomBotLoadoutConfig customBotLoadoutConfigLoadout)
     {
+        botTypeName = ItemMaps.RenamedBotTypes.GetValueOrDefault(botTypeName, botTypeName);
         if (!botTable.Types.TryGetValue(botTypeName, out var botType))
         {
             logger.Error($"Bot type '{botTypeName}' not found in database");

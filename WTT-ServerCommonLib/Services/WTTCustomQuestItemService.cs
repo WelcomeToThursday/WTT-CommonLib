@@ -195,8 +195,6 @@ public class WTTCustomQuestItemService(
         itemClone.Id = newItemId;
         itemClone.Parent = NameHelper.ResolveId(config.ParentId, ItemMaps.ItemBaseClassMap);
 
-        config.OverrideProperties.QuestItem = true;
-
         var registerInHandbook = config.RegisterInHandbook ?? false;
         var registerInFleaPrices = config.RegisterInFleaPrices ?? false;
 
@@ -204,6 +202,7 @@ public class WTTCustomQuestItemService(
         var newName = GenerateInternalName(modName, newItemId, config, itemClone);
 
         itemRegistrationHelper.UpdateBaseItemPropertiesWithOverrides(config.OverrideProperties, itemClone);
+        itemClone.Properties.QuestItem = true;
 
         itemClone.Name = newName;
         itemClone.Properties.Name = newName;

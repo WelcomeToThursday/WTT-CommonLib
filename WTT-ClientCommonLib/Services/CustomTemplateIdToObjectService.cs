@@ -42,9 +42,10 @@ public abstract class CustomTemplateIdToObjectService
         Il2CppSystem.Func<string, Il2CppSystem.Object, Item>? constructor = null;
         if (mapping.ItemType != null && mapping.Constructor is { } create && !constructors.ContainsKey(id))
         {
-            var templateCast = mapping.TemplateType == null
-                ? null
-                : typeof(Il2CppObjectBase).GetMethod(nameof(Il2CppObjectBase.Cast))!.MakeGenericMethod(mapping.TemplateType);
+            var templateCast =
+                mapping.TemplateType == null
+                    ? null
+                    : typeof(Il2CppObjectBase).GetMethod(nameof(Il2CppObjectBase.Cast))!.MakeGenericMethod(mapping.TemplateType);
 
             Func<string, Il2CppSystem.Object, Item> createItem = (itemId, nativeTemplate) =>
                 create(itemId, templateCast == null ? nativeTemplate : templateCast.Invoke(nativeTemplate, null)!);

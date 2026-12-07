@@ -1,10 +1,8 @@
 ﻿using System;
-using Comfort.Common;
+using Fika.Core.Main.Utils;
 using Fika.Core.Modding;
 using Fika.Core.Modding.Events;
-using Fika.Core.Networking;
 using Fika.Core.Networking.LiteNetLib;
-using JetBrains.Annotations;
 using UnityEngine;
 using WTTClientCommonLib.Helpers;
 using WTTClientCommonLib.Models;
@@ -12,10 +10,8 @@ using WTTClientCommonLibFika.Packets;
 
 namespace WTTClientCommonLibFika.Helpers;
 
-[UsedImplicitly]
 public class StaticSpawnFikaHelpers
 {
-    [UsedImplicitly]
     public void SubscribeToFikaEvents()
     {
         try
@@ -64,7 +60,6 @@ public class StaticSpawnFikaHelpers
         }
     }
 
-    [UsedImplicitly]
     public static void SendFikaSpawnPacket(CustomSpawnConfig config, Quaternion rotation)
     {
         try
@@ -80,7 +75,7 @@ public class StaticSpawnFikaHelpers
                 LocationID = config.LocationID,
             };
 
-            var networkManager = Singleton<IFikaNetworkManager>.Instance;
+            var networkManager = FikaGlobals.NetworkManager;
             if (networkManager != null)
             {
                 networkManager.SendData(ref packet, DeliveryMethod.ReliableOrdered, broadcast: true);

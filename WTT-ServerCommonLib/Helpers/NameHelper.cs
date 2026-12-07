@@ -1,4 +1,5 @@
 ﻿using System.Reflection;
+using System.Text.Json;
 using SPTarkov.Server.Core.Extensions;
 using SPTarkov.Server.Core.Models.Common;
 using SPTarkov.Server.Core.Models.Enums;
@@ -35,6 +36,13 @@ public static class ItemTplResolver
             }
         }
 
+        // ItemTpl names from SPT 4.x that 5.0 renamed, so configs written for 4.x still resolve
+        using var legacyNames = typeof(ItemTplResolver).Assembly.GetManifestResourceStream("LegacyItemTpl.json")!;
+        foreach (var (name, id) in JsonSerializer.Deserialize<Dictionary<string, string>>(legacyNames)!)
+        {
+            Cache.TryAdd(name, id);
+        }
+
         _isInitialized = true;
     }
 
@@ -55,6 +63,12 @@ public static class ItemTplResolver
 
     public static bool TryResolveId(string itemName, out MongoId result)
     {
+        if (itemName.IsValidMongoId())
+        {
+            result = itemName;
+            return true;
+        }
+
         return Cache.TryGetValue(itemName, out result);
     }
 }

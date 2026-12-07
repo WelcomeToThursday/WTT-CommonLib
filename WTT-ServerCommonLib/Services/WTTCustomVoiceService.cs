@@ -5,6 +5,7 @@ using SPTarkov.Server.Core.DI;
 using SPTarkov.Server.Core.Helpers.Server;
 using SPTarkov.Server.Core.Models.Eft.Common.Tables;
 using SPTarkov.Server.Core.Models.Spt.Tables;
+using WTTServerCommonLib.Constants;
 using WTTServerCommonLib.Helpers;
 using WTTServerCommonLib.Models;
 using Path = System.IO.Path;
@@ -195,7 +196,7 @@ public class WTTCustomVoiceService(
         {
             try
             {
-                var botTypeKey = botType.ToLowerInvariant();
+                var botTypeKey = ItemMaps.RenamedBotTypes.GetValueOrDefault(botType, botType.ToLowerInvariant());
 
                 if (!botTable.Types.TryGetValue(botTypeKey, out var botDb))
                 {

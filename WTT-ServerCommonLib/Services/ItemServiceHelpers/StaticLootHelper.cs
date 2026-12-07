@@ -37,6 +37,13 @@ public class StaticLootHelper(ISptLogger<StaticLootHelper> logger, LocationTable
             return;
         }
 
+        // The transformer runs while a raid loads its loot, so an unknown name there would fail the raid start
+        if (!ItemTplResolver.TryResolveId(containerId, out var actualContainerId))
+        {
+            logger.Error($"[StaticLoot] Unknown loot container '{containerId}', {itemId} is not added to it");
+            return;
+        }
+
         foreach (var (locationId, location) in locations)
         {
             if (location.StaticLoot is null)
@@ -48,14 +55,6 @@ public class StaticLootHelper(ISptLogger<StaticLootHelper> logger, LocationTable
             {
                 if (lazyloadedStaticLootData is null)
                 {
-                    return lazyloadedStaticLootData;
-                }
-
-                var actualContainerId = ItemTplResolver.ResolveId(containerId);
-
-                if (!actualContainerId.IsValidMongoId())
-                {
-                    logger.Error("[StaticLoot] Could not resolve container ID");
                     return lazyloadedStaticLootData;
                 }
 

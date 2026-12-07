@@ -1,9 +1,12 @@
 <component name="ProjectRunConfigurationManager">
-  <configuration default="false" name="Build and Deploy CommonLib Client" type="RunNativeExe" factoryName="Native Executable">
-    <option name="EXE_PATH" value="C:/Program Files/dotnet/dotnet.exe" />
-    <option name="PROGRAM_PARAMETERS" value="build WTT-ClientCommonLib/WTT-ClientCommonLib.csproj -c Debug -p:DeployToSpt=true --artifacts-path artifacts/rider-deploy" />
-    <option name="WORKING_DIRECTORY" value="$PROJECT_DIR$" />
-    <option name="PASS_PARENT_ENVS" value="1" />
-    <method v="2" />
-  </configuration>
+    <configuration default="false" name="Build and Deploy CommonLib Client" type="RunNativeExe" factoryName="Native Executable">
+        <option name="EXE_PATH" value="C:/Program Files/dotnet/dotnet.exe" />
+        <option
+            name="PROGRAM_PARAMETERS"
+            value="build WTT-ClientCommonLib/WTT-ClientCommonLib.csproj -c Debug -p:DeployToSpt=true --artifacts-path artifacts/rider-deploy"
+        />
+        <option name="WORKING_DIRECTORY" value="$PROJECT_DIR$" />
+        <option name="PASS_PARENT_ENVS" value="1" />
+        <method v="2" />
+    </configuration>
 </component>

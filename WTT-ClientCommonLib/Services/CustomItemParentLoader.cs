@@ -57,8 +57,12 @@ public class CustomItemParentLoader
 
         var attributeAssembly = typeof(CustomParent).Assembly;
         var attributeAssemblyName = attributeAssembly.GetName().Name;
-        var assemblies = AppDomain.CurrentDomain.GetAssemblies()
-            .Where(assembly => assembly == attributeAssembly || assembly.GetReferencedAssemblies().Any(reference => reference.Name == attributeAssemblyName));
+        var assemblies = AppDomain
+            .CurrentDomain.GetAssemblies()
+            .Where(assembly =>
+                assembly == attributeAssembly
+                || assembly.GetReferencedAssemblies().Any(reference => reference.Name == attributeAssemblyName)
+            );
         List<CustomParent> customParents = [];
         List<TemplateIdToObjectType> mappings = [];
 

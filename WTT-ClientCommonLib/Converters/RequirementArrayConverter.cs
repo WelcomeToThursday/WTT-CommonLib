@@ -66,7 +66,8 @@ public class RequirementArrayConverter : JsonConverter<Requirement[]>
         return result.ToArray();
     }
 
-    private static Requirement? ReadRequirement<T>(string json) where T : Requirement
+    private static Requirement? ReadRequirement<T>(string json)
+        where T : Requirement
     {
         return NativeJson.DeserializeObject(json, Il2CppType.Of<T>(), EftJsonConverters.SerializerSettings)?.Cast<T>();
     }

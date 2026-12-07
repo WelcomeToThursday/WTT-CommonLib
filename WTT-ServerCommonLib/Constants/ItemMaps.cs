@@ -196,6 +196,15 @@ public static class ItemMaps
         { "Caliber40x46", "5ede474b0c226a66f5402622" },
     };
 
+    /// <summary>
+    ///     Bot types renamed in SPT 5.0, keyed by the name mods built for 4.x still use
+    /// </summary>
+    public static readonly Dictionary<string, string> RenamedBotTypes = new(StringComparer.OrdinalIgnoreCase)
+    {
+        { "usec", "pmcusec" },
+        { "bear", "pmcbear" },
+    };
+
     public static readonly Dictionary<string, string> AllBotTypes = new()
     {
         { "ARENAFIGHTER", "arenafighter" },

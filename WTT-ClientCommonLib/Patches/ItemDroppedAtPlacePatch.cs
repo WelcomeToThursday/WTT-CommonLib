@@ -22,10 +22,12 @@ internal class ItemDroppedAtPlacePatch : ModulePatch
     [PatchPostfix]
     public static void Postfix(InteractionContextHelper.__c__DisplayClass8_0 __instance, IResult discardResult)
     {
-        if (discardResult?.Succeed == true
+        if (
+            discardResult?.Succeed == true
             && __instance.owner?.Player is { } player
             && __instance.itemTrigger is { } trigger
-            && __instance.resultLeaveItem is { } condition)
+            && __instance.resultLeaveItem is { } condition
+        )
         {
             CompleteZoneCondition(player, trigger.Id, salvage: false, condition);
         }
@@ -41,10 +43,12 @@ internal class ItemDroppedAtPlacePatch : ModulePatch
 
         foreach (var quest in questBook)
         {
-            if (quest == null
+            if (
+                quest == null
                 || quest.QuestStatus is not (EQuestStatus.Started or EQuestStatus.AvailableForFinish)
                 || quest.ProgressCheckers == null
-                || quest.Conditions == null)
+                || quest.Conditions == null
+            )
             {
                 continue;
             }
@@ -60,11 +64,13 @@ internal class ItemDroppedAtPlacePatch : ModulePatch
 
                 foreach (var root in bucket)
                 {
-                    if (salvage
+                    if (
+                        salvage
                         && root?.TryCast<ConditionSalvage>() is { } directSalvage
                         && directSalvage.ContainsZone(zoneId)
                         && quest.ProgressCheckers.TryGetValue(root, out var direct)
-                        && direct?.TryCast<SalvageConditionChecker>() is { } directChecker)
+                        && direct?.TryCast<SalvageConditionChecker>() is { } directChecker
+                    )
                     {
                         if (directChecker.TestTarget())
                         {
@@ -103,8 +109,12 @@ internal class ItemDroppedAtPlacePatch : ModulePatch
                             salvageCond = salvageCondition;
                             salvageCpc = checker?.TryCast<SalvageConditionChecker>();
                         }
-                        else if (!salvage && placed != null && child.id == placed.id
-                            && child.TryCast<ConditionLeaveItemAtLocation>() is { } location)
+                        else if (
+                            !salvage
+                            && placed != null
+                            && child.id == placed.id
+                            && child.TryCast<ConditionLeaveItemAtLocation>() is { } location
+                        )
                         {
                             leaveCond = location;
                             leaveCpc = checker;
@@ -127,7 +137,9 @@ internal class ItemDroppedAtPlacePatch : ModulePatch
                             target = 1;
                         }
 
-                        ccCpc.SetCurrentValueGetter((Func<ConditionProgressChecker, double>)(_ => state.SalvageDone && state.LeaveDone ? target : 0.0));
+                        ccCpc.SetCurrentValueGetter(
+                            (Func<ConditionProgressChecker, double>)(_ => state.SalvageDone && state.LeaveDone ? target : 0.0)
+                        );
                     }
 
                     if (salvageCond != null && salvageCpc != null)

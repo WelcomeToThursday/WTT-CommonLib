@@ -177,7 +177,11 @@ internal sealed record CraftResultJson(
         {
             if (item.ValueKind == JsonValueKind.Object)
             {
-                var wrapper = NativeJson.DeserializeObject(item.GetRawText(), Il2CppType.Of<FlatItem>(), EftJsonConverters.SerializerSettings);
+                var wrapper = NativeJson.DeserializeObject(
+                    item.GetRawText(),
+                    Il2CppType.Of<FlatItem>(),
+                    EftJsonConverters.SerializerSettings
+                );
                 if (wrapper != null)
                 {
                     items.Add(wrapper.Cast<FlatItem>());
@@ -196,7 +200,9 @@ internal sealed record CraftResultJson(
 
     public static CraftResultJson FromCraftResult(CustomCraftResult result)
     {
-        var items = result.Items.Select(item => JsonElement.Parse(NativeJson.SerializeObject(item, EftJsonConverters.SerializerSettings))).ToArray();
+        var items = result
+            .Items.Select(item => JsonElement.Parse(NativeJson.SerializeObject(item, EftJsonConverters.SerializerSettings)))
+            .ToArray();
         return new CraftResultJson(result.Count, result.MinStackCount, result.MaxStackCount, items);
     }
 }
