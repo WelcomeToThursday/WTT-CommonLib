@@ -51,6 +51,7 @@
 
   <ItemGroup>
     <None Include="NuGetMeta\WTT-ServerCommonLib.props" Pack="true" PackagePath="build\WTT-ServerCommonLib.props" />
+    <EmbeddedResource Include="Constants\LegacyItemTpl.json" LogicalName="LegacyItemTpl.json" />
   </ItemGroup>
 
   <PropertyGroup Condition="'$(Configuration)' == ''">
