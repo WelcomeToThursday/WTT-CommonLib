@@ -1,4 +1,6 @@
 ﻿using System.Reflection;
+using System.Text.Json.Serialization;
+using SPTarkov.Common.Extensions;
 using SPTarkov.Common.Models.Logging;
 using SPTarkov.DI.Annotations;
 using SPTarkov.Server.Core.Helpers.Items;
@@ -8,6 +10,7 @@ using SPTarkov.Server.Core.Models.Enums;
 using SPTarkov.Server.Core.Models.Spt.Mod;
 using SPTarkov.Server.Core.Models.Spt.Tables;
 using SPTarkov.Server.Core.Services.Items;
+using WTTServerCommonLib.Models;
 
 namespace WTTServerCommonLib.Services.ItemServiceHelpers;
 
@@ -30,6 +33,9 @@ public class ItemRegistrationHelper(
         var target = itemClone.Properties;
         var targetType = target.GetType();
 
+        // A value type field the JSON leaves out still reads as 0 or false, so only keys the JSON held are copied
+        OverridePropertiesConverter.TryGetKeys(overrideProperties, out var keys);
+
         foreach (var member in overrideProperties.GetType().GetMembers())
         {
             var value = member.MemberType switch
@@ -41,6 +47,24 @@ public class ItemRegistrationHelper(
 
             if (value is null)
             {
+                continue;
+            }
+
+            if (keys is not null && !keys.Contains(member.GetCustomAttribute<JsonPropertyNameAttribute>()?.Name ?? member.Name))
+            {
+                // Keys the model does not know are added to the clone's own instead of replacing them
+                if (
+                    member.IsDefined(typeof(JsonExtensionDataAttribute))
+                    && value is Dictionary<string, object> extra
+                    && target.TryGetExtensionData(out var targetExtra)
+                )
+                {
+                    foreach (var (key, item) in extra)
+                    {
+                        targetExtra![key] = item;
+                    }
+                }
+
                 continue;
             }
 
@@ -123,27 +147,22 @@ public class ItemRegistrationHelper(
             return false;
         }
 
-        var parentPropsExtensionData = parentProps.ExtensionData;
-        if (parentPropsExtensionData is null)
+        // Only Release server builds give models an ExtensionData property
+        if (!parentProps.TryGetExtensionData(out var parentPropsExtensionData))
         {
-            logger.Warning($"Extension data of {parent.Id}'s properties is null.");
+            logger.Warning($"Extension data of {parent.Id}'s properties is unavailable.");
             return false;
         }
 
-        var itemPropsExtensionData = itemProps.ExtensionData;
-        if (itemPropsExtensionData is null)
+        if (!itemProps.TryGetExtensionData(out var itemPropsExtensionData))
         {
-            item.Properties!.ExtensionData = parentPropsExtensionData;
-            return true;
+            logger.Warning($"Extension data of {item.Id}'s properties is unavailable.");
+            return false;
         }
 
-        foreach (var property in itemPropsExtensionData)
+        foreach (var (key, value) in parentPropsExtensionData!)
         {
-            if (property.Key == null || property.Value == null)
-            {
-                continue;
-            }
-            item.Properties!.ExtensionData?[property.Key] = property.Value;
+            itemPropsExtensionData!.TryAdd(key, value);
         }
 
         return true;

@@ -2,6 +2,7 @@
 using SPTarkov.Server.Core.Extensions;
 using SPTarkov.Server.Core.Models.Eft.Common.Tables;
 using SPTarkov.Server.Core.Models.Spt.Mod;
+using WTTServerCommonLib.Models;
 
 public abstract class CustomItemConfigBase
 {
@@ -15,6 +16,7 @@ public abstract class CustomItemConfigBase
     public required string ParentId { get; set; }
 
     [JsonPropertyName("overrideProperties")]
+    [JsonConverter(typeof(OverridePropertiesConverter))]
     public required TemplateItemProperties OverrideProperties { get; set; }
 
     [JsonPropertyName("locales")]
