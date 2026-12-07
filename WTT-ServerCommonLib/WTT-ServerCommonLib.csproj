@@ -2,7 +2,7 @@
   <PropertyGroup>
     <ModName>WTT-ServerCommonLib</ModName>
     <ModGuid>com.wtt.commonlib</ModGuid>
-    <Version>3.0.7</Version>
+    <Version>4.0.0</Version>
     <ModAuthor>GrooveypenguinX</ModAuthor>
     <SptushonkaVersion>5.0.0-pre.202612011746</SptushonkaVersion>
     <TargetFramework>net10.0</TargetFramework>
@@ -97,9 +97,26 @@
       <ModResources Include="Resources\**\*" />
     </ItemGroup>
     <Copy SourceFiles="@(ModAssemblies)" DestinationFolder="$(ModStagingDirectory)" SkipUnchangedFiles="true" />
-    <Copy SourceFiles="@(ModResources)" DestinationFiles="@(ModResources->'$(ModStagingDirectory)\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
-    <Copy SourceFiles="@(ModAssemblies)" DestinationFolder="$(ModInstallDirectory)" SkipUnchangedFiles="true" Condition="'$(DeployToSpt)' == 'true'" />
-    <Copy SourceFiles="@(ModResources)" DestinationFiles="@(ModResources->'$(ModInstallDirectory)\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" Condition="'$(DeployToSpt)' == 'true'" />
-    <Exec Command="&quot;$(ProjectDir)nuget-publish-project.bat&quot; $(PackageId) $(Version)" Condition="'$(Configuration)' == 'Publish'" />
+    <Copy
+      SourceFiles="@(ModResources)"
+      DestinationFiles="@(ModResources->'$(ModStagingDirectory)\%(RecursiveDir)%(Filename)%(Extension)')"
+      SkipUnchangedFiles="true"
+    />
+    <Copy
+      SourceFiles="@(ModAssemblies)"
+      DestinationFolder="$(ModInstallDirectory)"
+      SkipUnchangedFiles="true"
+      Condition="'$(DeployToSpt)' == 'true'"
+    />
+    <Copy
+      SourceFiles="@(ModResources)"
+      DestinationFiles="@(ModResources->'$(ModInstallDirectory)\%(RecursiveDir)%(Filename)%(Extension)')"
+      SkipUnchangedFiles="true"
+      Condition="'$(DeployToSpt)' == 'true'"
+    />
+    <Exec
+      Command="&quot;$(ProjectDir)nuget-publish-project.bat&quot; $(PackageId) $(Version)"
+      Condition="'$(Configuration)' == 'Publish'"
+    />
   </Target>
 </Project>

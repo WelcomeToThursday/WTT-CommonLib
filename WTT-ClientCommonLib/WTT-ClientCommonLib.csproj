@@ -3,7 +3,7 @@
     <BepInExPluginGuid>com.wtt.commonlib</BepInExPluginGuid>
     <PluginName>WTT-ClientCommonLib</PluginName>
     <BepInExPluginName>$(PluginName)</BepInExPluginName>
-    <Version>3.0.7</Version>
+    <Version>4.0.0</Version>
     <Authors>GrooveypenguinX</Authors>
     <RootNamespace>WTTClientCommonLib</RootNamespace>
     <PackageId>$(PluginName)</PackageId>
@@ -20,7 +20,8 @@
     <SptClientModulesVersion>5.0.0-pre.202612011746</SptClientModulesVersion>
     <SptGameLibsVersion>1.3.5.1-48982.2</SptGameLibsVersion>
     <SptBepInExVersion>6.0.0-be.69</SptBepInExVersion>
-    <UseInstalledClientReferences Condition="'$(UseInstalledClientReferences)' == '' And '$(DeployToSpt)' == 'true'">true</UseInstalledClientReferences>
+    <UseInstalledClientReferences Condition="'$(UseInstalledClientReferences)' == '' And '$(DeployToSpt)' == 'true'"
+      >true</UseInstalledClientReferences>
     <UseInstalledClientReferences Condition="'$(UseInstalledClientReferences)' == ''">false</UseInstalledClientReferences>
     <StagedPluginDir>$(MSBuildProjectDirectory)/../Build/BepInEx/plugins/$(PluginName)</StagedPluginDir>
   </PropertyGroup>
@@ -68,10 +69,14 @@
   </ItemGroup>
 
   <Target Name="CheckSptClientReferences" BeforeTargets="ResolveAssemblyReferences">
-    <Error Condition="!Exists('$(SptRoot)/BepInEx/plugins/sptushonka/ConfigurationManager/BepInEx.KeyboardShortcut.dll')"
-           Text="Set SptRoot to an SPT 5.0 installation containing the bundled ConfigurationManager keyboard shortcut assembly." />
-    <Error Condition="'$(UseInstalledClientReferences)' == 'true' And (!Exists('$(SptRoot)/BepInEx/interop/Assembly-CSharp.dll') Or !Exists('$(SptRoot)/BepInEx/plugins/sptushonka/SPTushonka.Common.dll'))"
-           Text="Set SptRoot to an SPT 5.0 installation with generated BepInEx IL2CPP interop assemblies." />
+    <Error
+      Condition="!Exists('$(SptRoot)/BepInEx/plugins/sptushonka/ConfigurationManager/BepInEx.KeyboardShortcut.dll')"
+      Text="Set SptRoot to an SPT 5.0 installation containing the bundled ConfigurationManager keyboard shortcut assembly."
+    />
+    <Error
+      Condition="'$(UseInstalledClientReferences)' == 'true' And (!Exists('$(SptRoot)/BepInEx/interop/Assembly-CSharp.dll') Or !Exists('$(SptRoot)/BepInEx/plugins/sptushonka/SPTushonka.Common.dll'))"
+      Text="Set SptRoot to an SPT 5.0 installation with generated BepInEx IL2CPP interop assemblies."
+    />
   </Target>
 
   <Target Name="StageClientPlugin" AfterTargets="Build">
@@ -80,10 +85,26 @@
       <PluginOutputs Include="$(DocumentationFile)" Condition="Exists('$(DocumentationFile)')" />
     </ItemGroup>
     <Copy SourceFiles="@(PluginOutputs)" DestinationFolder="$(StagedPluginDir)" SkipUnchangedFiles="true" />
-    <Copy SourceFiles="@(PluginResources)" DestinationFiles="@(PluginResources->'$(StagedPluginDir)/%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
-    <Copy Condition="'$(DeployToSpt)' == 'true'" SourceFiles="@(PluginOutputs)" DestinationFolder="$(SptRoot)/BepInEx/plugins/$(PluginName)" SkipUnchangedFiles="true" />
-    <Copy Condition="'$(DeployToSpt)' == 'true'" SourceFiles="@(PluginResources)"
-          DestinationFiles="@(PluginResources->'$(SptRoot)/BepInEx/plugins/$(PluginName)/%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
-    <Exec Condition="'$(Configuration)' == 'Publish'" Command="&quot;$(ProjectDir)nuget-publish-project.bat&quot; $(PackageId) $(Version)" />
+    <Copy
+      SourceFiles="@(PluginResources)"
+      DestinationFiles="@(PluginResources->'$(StagedPluginDir)/%(RecursiveDir)%(Filename)%(Extension)')"
+      SkipUnchangedFiles="true"
+    />
+    <Copy
+      Condition="'$(DeployToSpt)' == 'true'"
+      SourceFiles="@(PluginOutputs)"
+      DestinationFolder="$(SptRoot)/BepInEx/plugins/$(PluginName)"
+      SkipUnchangedFiles="true"
+    />
+    <Copy
+      Condition="'$(DeployToSpt)' == 'true'"
+      SourceFiles="@(PluginResources)"
+      DestinationFiles="@(PluginResources->'$(SptRoot)/BepInEx/plugins/$(PluginName)/%(RecursiveDir)%(Filename)%(Extension)')"
+      SkipUnchangedFiles="true"
+    />
+    <Exec
+      Condition="'$(Configuration)' == 'Publish'"
+      Command="&quot;$(ProjectDir)nuget-publish-project.bat&quot; $(PackageId) $(Version)"
+    />
   </Target>
 </Project>
