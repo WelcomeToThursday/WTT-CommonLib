@@ -4,8 +4,9 @@
     <ModGuid>com.wtt.commonlib</ModGuid>
     <Version>4.0.0</Version>
     <ModAuthor>GrooveypenguinX</ModAuthor>
-    <SptushonkaVersion>5.0.0-pre.202612011746</SptushonkaVersion>
+    <SptushonkaVersion>5.0.0-pre.202612031808</SptushonkaVersion>
     <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>15</LangVersion>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <OutputType>Library</OutputType>
