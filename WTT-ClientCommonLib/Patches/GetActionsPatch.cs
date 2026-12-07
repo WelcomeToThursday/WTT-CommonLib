@@ -71,10 +71,7 @@ internal class GetActionsPatch : ModulePatch
                 }
 
                 context.resultItem = item;
-                var placement = new InteractionContextHelper.__c__DisplayClass8_2
-                {
-                    field_Public___c__DisplayClass8_0_0 = context,
-                };
+                var placement = new InteractionContextHelper.__c__DisplayClass8_2 { field_Public___c__DisplayClass8_0_0 = context };
                 __result = new AvailableInteractionState
                 {
                     Actions = new Il2CppSystem.Collections.Generic.List<InteractionAction>
@@ -119,8 +116,11 @@ internal class GetActionsPatch : ModulePatch
             return null;
         }
 
-        if (!ZoneConditionLookup.GetCheckers(questBook, salvageTrigger.Id)
-            .Any(checker => checker.Condition?.TryCast<ConditionSalvage>() != null))
+        if (
+            !ZoneConditionLookup
+                .GetCheckers(questBook, salvageTrigger.Id)
+                .Any(checker => checker.Condition?.TryCast<ConditionSalvage>() != null)
+        )
         {
             return null;
         }

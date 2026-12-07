@@ -14,11 +14,7 @@ internal class CounterCreatorCompletionPatch : ModulePatch
     }
 
     [PatchPostfix]
-    public static void Postfix(
-        Quest __instance,
-        Condition condition,
-        ref Il2CppSystem.ValueTuple<float, float> __result
-    )
+    public static void Postfix(Quest __instance, Condition condition, ref Il2CppSystem.ValueTuple<float, float> __result)
     {
         if (__instance == null || condition == null)
         {

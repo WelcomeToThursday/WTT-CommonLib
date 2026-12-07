@@ -283,7 +283,6 @@ public class WTTHideoutControllerExtended(
         {
             hideoutProduction.ProductionTime = hideoutHelper.GetAdjustedCraftTimeWithSkills(pmcData, recipe.Id, true);
         }
-
         // Flag normal (not continuous) crafts as complete
         else
         {

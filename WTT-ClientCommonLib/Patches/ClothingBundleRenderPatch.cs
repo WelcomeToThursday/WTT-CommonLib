@@ -8,8 +8,8 @@ using HarmonyLib;
 using SPTushonka.Reflection.Patching;
 using UnityEngine;
 using WTTClientCommonLib.Helpers;
-using Object = UnityEngine.Object;
 using NativeTask = Il2CppSystem.Threading.Tasks;
+using Object = UnityEngine.Object;
 using RenderModelResult = IconCreatorBase<EFT.Customization.CustomizationClothing, EFT.Customization.ClothingIcon>.RenderModelResult;
 
 namespace WTTClientCommonLib.Patches;

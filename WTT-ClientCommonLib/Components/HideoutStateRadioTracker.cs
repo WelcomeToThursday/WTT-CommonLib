@@ -1,7 +1,7 @@
 using System;
 using UnityEngine;
-using WTTClientCommonLib.Helpers;
 using WTTClientCommonLib.Configuration;
+using WTTClientCommonLib.Helpers;
 
 namespace WTTClientCommonLib.Components;
 

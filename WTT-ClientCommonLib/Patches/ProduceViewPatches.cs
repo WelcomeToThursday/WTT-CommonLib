@@ -46,7 +46,12 @@ public class ProduceViewShowPatch : ModulePatch
     }
 
     [PatchPostfix]
-    private static void PatchPostfix(ProduceView __instance, ItemUiContext itemUiContext, InventoryController inventoryController, ProductionScheme scheme)
+    private static void PatchPostfix(
+        ProduceView __instance,
+        ItemUiContext itemUiContext,
+        InventoryController inventoryController,
+        ProductionScheme scheme
+    )
     {
         var originalFactory = __instance._resultItemIconViewFactory;
         if (!originalFactory)
@@ -97,7 +102,9 @@ public class ProduceViewShowPatch : ModulePatch
                 continue;
             }
 
-            var factory = Object.Instantiate(originalFactory.gameObject, resultGroup.transform, false).GetComponent<HideoutItemViewFactory>();
+            var factory = Object
+                .Instantiate(originalFactory.gameObject, resultGroup.transform, false)
+                .GetComponent<HideoutItemViewFactory>();
             var container = factory.transform.Find("ItemViewContainer");
             if (container)
             {
@@ -129,7 +136,12 @@ public class ProduceViewShowPatch : ModulePatch
         Object.Destroy(container.gameObject);
     }
 
-    private static void ShowResult(HideoutItemViewFactory factory, RecipeResultStack stack, InventoryController inventoryController, ItemUiContext context)
+    private static void ShowResult(
+        HideoutItemViewFactory factory,
+        RecipeResultStack stack,
+        InventoryController inventoryController,
+        ItemUiContext context
+    )
     {
         factory.Show(stack.Item, inventoryController, context);
 

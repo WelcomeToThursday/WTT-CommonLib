@@ -40,9 +40,11 @@ internal class ConditionSerializerDeserializePatch : ModulePatch
             CounterCreatorChildConditionsPatch.AddZoneChildren(counter);
         }
 
-        if (__result?.TryCast<ConditionSalvage>() is { } salvage
+        if (
+            __result?.TryCast<ConditionSalvage>() is { } salvage
             && salvage.zoneIds is not { Length: > 0 }
-            && salvage.zoneId.Value is { Length: > 0 } zoneId)
+            && salvage.zoneId.Value is { Length: > 0 } zoneId
+        )
         {
             salvage.zoneIds = new[] { zoneId };
         }

@@ -6,26 +6,26 @@ namespace WTTClientCommonLib.Helpers;
 
 internal static class ZoneConditionLookup
 {
-    public static IEnumerable<ConditionProgressChecker> GetCheckers(
-        QuestBook quests,
-        string zoneId,
-        bool nestedOnly = false
-    )
+    public static IEnumerable<ConditionProgressChecker> GetCheckers(QuestBook quests, string zoneId, bool nestedOnly = false)
     {
         foreach (var quest in quests)
         {
-            if (quest == null
+            if (
+                quest == null
                 || quest.QuestStatus is not (EQuestStatus.Started or EQuestStatus.AvailableForFinish)
                 || quest.Conditions == null
-                || quest.ProgressCheckers == null)
+                || quest.ProgressCheckers == null
+            )
             {
                 continue;
             }
 
             foreach (var conditions in quest.Conditions)
             {
-                if (conditions.Value == null
-                    || (conditions.Key != quest.QuestStatus && !quest.CurrentStatusTransitions.Contains(conditions.Key)))
+                if (
+                    conditions.Value == null
+                    || (conditions.Key != quest.QuestStatus && !quest.CurrentStatusTransitions.Contains(conditions.Key))
+                )
                 {
                     continue;
                 }

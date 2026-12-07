@@ -24,10 +24,7 @@ internal static class Utils
         NumberHandling = JsonNumberHandling.AllowReadingFromString,
         Converters = { new Vector3Converter() },
     };
-    private static readonly JsonSerializerOptions WriteJsonOptions = new()
-    {
-        Converters = { new Vector3Converter() },
-    };
+    private static readonly JsonSerializerOptions WriteJsonOptions = new() { Converters = { new Vector3Converter() } };
     private static readonly JsonSerializerOptions IndentedJsonOptions = new(WriteJsonOptions) { WriteIndented = true };
 
     public static Vector3? GetPlayerPosition()
@@ -79,8 +76,10 @@ internal static class Utils
             new JsonDocumentOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip }
         );
         var root = document.RootElement;
-        if (root.ValueKind == JsonValueKind.Null ||
-            (root.ValueKind == JsonValueKind.Object && (root.TryGetProperty("err", out _) || root.TryGetProperty("error", out _))))
+        if (
+            root.ValueKind == JsonValueKind.Null
+            || (root.ValueKind == JsonValueKind.Object && (root.TryGetProperty("err", out _) || root.TryGetProperty("error", out _)))
+        )
         {
             LogHelper.LogError($"Invalid response from {url}: {json}");
             return default;
@@ -99,7 +98,12 @@ internal static class Utils
         public override Vector3 Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
         {
             var value = JsonSerializer.Deserialize<VectorCoordinates>(ref reader, options);
-            return new Vector3 { x = value.X, y = value.Y, z = value.Z };
+            return new Vector3
+            {
+                x = value.X,
+                y = value.Y,
+                z = value.Z,
+            };
         }
 
         public override void Write(Utf8JsonWriter writer, Vector3 value, JsonSerializerOptions options)

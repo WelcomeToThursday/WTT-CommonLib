@@ -19,9 +19,11 @@ public class SalvageConditionChecker : ConditionProgressChecker
         ClassInjector.InvokeBaseConstructor(this, condition);
         _target = condition.value;
 
-        SetCurrentValueGetter((Func<ConditionProgressChecker, double>)(checker =>
-            checker.TryCast<SalvageConditionChecker>() is { _done: true } salvage ? salvage._target : 0.0
-        ));
+        SetCurrentValueGetter(
+            (Func<ConditionProgressChecker, double>)(
+                checker => checker.TryCast<SalvageConditionChecker>() is { _done: true } salvage ? salvage._target : 0.0
+            )
+        );
     }
 
     internal bool TestTarget()
