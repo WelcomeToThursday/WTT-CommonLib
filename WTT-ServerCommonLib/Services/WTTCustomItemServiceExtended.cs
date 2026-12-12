@@ -215,6 +215,7 @@ public class WTTCustomItemServiceExtended(
         var newName = GenerateInternalName(modName, newItemId, config, itemClone);
 
         itemRegistrationHelper.UpdateBaseItemPropertiesWithOverrides(config.OverrideProperties, itemClone);
+        FlagArmorSlots(itemClone);
 
         itemClone.Name = newName;
         itemClone.Properties.Name = newName;
@@ -247,6 +248,26 @@ public class WTTCustomItemServiceExtended(
         if (itemHelper.IsOfBaseclass(itemClone.Id, BaseClasses.WEAPON))
         {
             itemRegistrationHelper.AddToWeaponShelf(newItemId);
+        }
+    }
+
+    private static void FlagArmorSlots(TemplateItem item)
+    {
+        if (item.Properties?.Slots == null)
+        {
+            return;
+        }
+
+        foreach (var slot in item.Properties.Slots)
+        {
+            foreach (var filter in slot.Properties.Filters)
+            {
+                if (filter.ArmorColliders != null)
+                {
+                    slot.IsPlateSlot = true;
+                    break;
+                }
+            }
         }
     }
 
