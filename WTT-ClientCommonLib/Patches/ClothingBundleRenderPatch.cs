@@ -43,12 +43,41 @@ internal class ClothingBundleRendererPatch : ModulePatch
                 LogHelper.LogDebug($"Bundle not loaded for {clothing.Prefab.path}, using original method {ex.Message}");
                 return true;
             }
-            var allRenderers = asset?.GetComponentsInChildren<SkinnedMeshRenderer>(true);
-
-            // If no renderers or only one renderer, let the original method handle it
-            if (allRenderers == null || allRenderers.Length <= 1)
+            if (asset == null)
             {
                 return true;
+            }
+
+            var allRenderers = new List<SkinnedMeshRenderer>();
+            foreach (var renderer in asset.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            {
+                // Inactive models are other versions of the outfit, such as one with the hood up
+                if (renderer.gameObject.activeSelf)
+                {
+                    allRenderers.Add(renderer);
+                }
+            }
+
+            if (allRenderers.Count == 0)
+            {
+                return true;
+            }
+
+            if (allRenderers.Count == 1)
+            {
+                // The original only copies the first material, so the icon misses every other part of the mesh
+                var model = allRenderers[0];
+                if (model.sharedMesh == null || model.sharedMaterials.Length <= 1)
+                {
+                    return true;
+                }
+
+                var singleCompletion = new NativeTask.TaskCompletionSource<RenderModelResult>();
+                WTTClientCommonLib.Instance.RunCoroutine(
+                    RenderSingleModel(__instance, spriteFactory, model, asset.GetComponent<PreviewPivot>(), singleCompletion)
+                );
+                __result = singleCompletion.Task;
+                return false;
             }
 
             // Count total unique materials across all renderers
@@ -112,6 +141,66 @@ internal class ClothingBundleRendererPatch : ModulePatch
         {
             Logger.LogError($"Error in ClothingBundleRendererPatch: {e}");
             return true; // Fall back to original method
+        }
+    }
+
+    private static IEnumerator RenderSingleModel(
+        ClothingIconCreator instance,
+        IconCreatorBase<CustomizationClothing, ClothingIcon>.SpriteFactory spriteFactory,
+        SkinnedMeshRenderer model,
+        PreviewPivot pivot,
+        NativeTask.TaskCompletionSource<RenderModelResult> completion
+    )
+    {
+        while (instance._containerIsBusy)
+        {
+            yield return null;
+        }
+
+        var renderResult = new RenderModelResult();
+
+        instance._containerIsBusy = true;
+        try
+        {
+            // The container is gone when the clothing screen was closed while waiting
+            if (instance._clothingMeshContainer == null)
+            {
+                yield break;
+            }
+
+            instance._clothingMeshContainer.SetActive(true);
+            instance._filter.sharedMesh = model.sharedMesh;
+            instance._renderer.sharedMaterials = model.sharedMaterials;
+
+            var renderTask = spriteFactory.Invoke(instance._clothingMeshContainer, pivot);
+            while (!renderTask.IsCompleted)
+            {
+                yield return null;
+            }
+
+            if (renderTask.IsCanceled)
+            {
+                yield break;
+            }
+
+            if (renderTask.IsFaulted)
+            {
+                Logger.LogError($"Clothing icon rendering failed: {renderTask.Exception}");
+                yield break;
+            }
+
+            renderResult = new RenderModelResult(renderTask.Result, true);
+        }
+        finally
+        {
+            // The original only replaces the first material, so leftover ones would show up on the next icon
+            if (instance._renderer != null)
+            {
+                instance._renderer.sharedMaterials = new[] { instance._renderer.sharedMaterial };
+            }
+
+            instance._containerIsBusy = false;
+            completion.TrySetResult(renderResult);
         }
     }
 
