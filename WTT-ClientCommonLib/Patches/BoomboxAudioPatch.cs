@@ -143,6 +143,12 @@ internal class BoomboxAudioPatch : ModulePatch
         return false;
     }
 
+    private static string GetFaceName(Profile profile)
+    {
+        var customization = profile.Customization;
+        return customization.ContainsKey(EBodyModelPart.Head) ? customization[EBodyModelPart.Head].LocalizedName() : null;
+    }
+
     private static bool TryGetAudioResource(HideoutRadioStateTracker tracker, out string audioResource)
     {
         audioResource = null;
@@ -151,8 +157,7 @@ internal class BoomboxAudioPatch : ModulePatch
         // 1. On first entrance, try to play face-specific audio
         if (tracker.PlayOnFirstEntrance && !tracker.HasPlayedFirstEntranceAudio && player?.Profile != null)
         {
-            var faceId = player.Profile.Customization.TryGetValue(EBodyModelPart.Head, out var headId) ? headId : null;
-            var faceName = faceId.LocalizedName();
+            var faceName = GetFaceName(player.Profile);
             if (!string.IsNullOrEmpty(faceName))
             {
                 var charAudio = ResourceLoader.GetAudioForFace(faceName);
@@ -169,8 +174,7 @@ internal class BoomboxAudioPatch : ModulePatch
 
         if (player?.Profile != null)
         {
-            var faceId = player.Profile.Customization.TryGetValue(EBodyModelPart.Head, out var headId) ? headId : null;
-            var faceName = faceId.LocalizedName();
+            var faceName = GetFaceName(player.Profile);
 
             if (
                 !string.IsNullOrEmpty(faceName)
