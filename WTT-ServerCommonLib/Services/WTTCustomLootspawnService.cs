@@ -4,6 +4,7 @@ using SPTarkov.DI.Annotations;
 using SPTarkov.Server.Core.Helpers.Server;
 using SPTarkov.Server.Core.Models.Eft.Common;
 using SPTarkov.Server.Core.Models.Spt.Tables;
+using SPTarkov.Server.Core.Utils.Cloners;
 using WTTServerCommonLib.Helpers;
 using Path = System.IO.Path;
 
@@ -14,7 +15,8 @@ public class WTTCustomLootspawnService(
     ISptLogger<WTTCustomLootspawnService> logger,
     LocationTable locationTable,
     ConfigHelper configHelper,
-    ModHelper modHelper
+    ModHelper modHelper,
+    ICloner cloner
 )
 {
     private const double Epsilon = 0.0001;
@@ -156,7 +158,12 @@ public class WTTCustomLootspawnService(
 
                     if (_cachedForcedSpawns.TryGetValue(locationId, out var forcedSpawns) && forcedSpawns.Count > 0)
                     {
-                        looseLoot.SpawnpointsForced = MergeForced(looseLoot.SpawnpointsForced, forcedSpawns, locationId);
+                        // SPT replaces the items of every spawn it fills, so each raid needs its own copy
+                        looseLoot.SpawnpointsForced = MergeForced(
+                            looseLoot.SpawnpointsForced,
+                            cloner.Clone(forcedSpawns) ?? [],
+                            locationId
+                        );
                         LogHelper.Debug(logger, $"Applied {forcedSpawns.Count} forced spawn(s) to location '{locationId}'");
                     }
 
@@ -196,6 +203,11 @@ public class WTTCustomLootspawnService(
 
                 if (existing.All(sp => sp.LocationId != newSpawn.LocationId))
                 {
+                    if (!HasMatchingItem(newSpawn))
+                    {
+                        newSpawn.ItemDistribution = null;
+                    }
+
                     existing.Add(newSpawn);
                     addedCount++;
                 }
@@ -213,6 +225,22 @@ public class WTTCustomLootspawnService(
             logger.Error($"Error merging forced spawns for location '{locationId}': {ex.Message}");
             return existing;
         }
+    }
+
+    private static bool HasMatchingItem(Spawnpoint spawn)
+    {
+        foreach (var dist in spawn.ItemDistribution ?? [])
+        {
+            foreach (var item in spawn.Template?.Items ?? [])
+            {
+                if (item.ComposedKey != null && item.ComposedKey == dist.ComposedKey?.Key)
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     private List<Spawnpoint> MergeGeneral(IEnumerable<Spawnpoint>? existingPoints, List<Spawnpoint> newSpawns, string locationId)
