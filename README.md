@@ -104,7 +104,7 @@ public record ModMetadata : IModMetadata
     public string License { get; init; } = "MIT";
     public Dictionary<string, Range>? ModDependencies { get; init; } = new()
     {
-        { "com.wtt.commonlib", new Range("~3.0.7") }
+        { "com.wtt.commonlib", new Range("~4.0.0") }
     };
     public string? Url { get; init; }
     public List<string>? Contributors { get; init; }
