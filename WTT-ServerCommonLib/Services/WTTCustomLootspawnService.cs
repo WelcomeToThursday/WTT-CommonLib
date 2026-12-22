@@ -152,7 +152,7 @@ public class WTTCustomLootspawnService(
 
                     if (_cachedGeneralSpawns.TryGetValue(locationId, out var generalSpawns) && generalSpawns.Count > 0)
                     {
-                        looseLoot.Spawnpoints = MergeGeneral(looseLoot.Spawnpoints, generalSpawns, locationId);
+                        looseLoot.Spawnpoints = MergeGeneral(looseLoot.Spawnpoints, cloner.Clone(generalSpawns) ?? [], locationId);
                         LogHelper.Debug(logger, $"Applied {generalSpawns.Count} general spawn(s) to location '{locationId}'");
                     }
 
