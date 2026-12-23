@@ -8,6 +8,7 @@ using EFT;
 using EFT.Interactive;
 using EFT.InventoryLogic;
 using Il2CppInterop.Runtime.Injection;
+using SPTushonka.Reflection.Il2Cpp;
 using UnityEngine;
 using WTTClientCommonLib.Components;
 using WTTClientCommonLib.Helpers;
@@ -388,14 +389,16 @@ internal class QuestZones
             return;
         }
 
-        await poolManager.LoadBundlesAndCreatePools(
-            ObjectsFactory.PoolsCategory.Raid,
-            ObjectsFactory.AssemblyType.Local,
-            keys,
-            JobYieldPriority.Immediate,
-            null,
-            Il2CppSystem.Threading.CancellationToken.None
-        );
+        await poolManager
+            .LoadBundlesAndCreatePools(
+                ObjectsFactory.PoolsCategory.Raid,
+                ObjectsFactory.AssemblyType.Local,
+                keys,
+                JobYieldPriority.Immediate,
+                null,
+                Il2CppSystem.Threading.CancellationToken.None
+            )
+            .AsManaged();
     }
 
     private static void ApplyGroupPositionIfAny(CustomQuestZone zone)

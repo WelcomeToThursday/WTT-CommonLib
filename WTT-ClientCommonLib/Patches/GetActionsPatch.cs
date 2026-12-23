@@ -12,6 +12,7 @@ using EFT.Quests;
 using EFT.UI;
 using HarmonyLib;
 using JsonType;
+using SPTushonka.Reflection.Il2Cpp;
 using SPTushonka.Reflection.Patching;
 using WTTClientCommonLib.Components;
 using WTTClientCommonLib.Helpers;
@@ -211,7 +212,7 @@ internal class GetActionsPatch : ModulePatch
                     return;
                 }
 
-                var netResult = await inventoryController.TryRunNetworkTransaction(removeResult, null);
+                var netResult = await inventoryController.TryRunNetworkTransaction(removeResult, null).AsManaged();
                 if (!netResult.Succeed)
                 {
                     LogHelper.LogError("Network transaction for removing required item failed");
@@ -308,7 +309,7 @@ internal class GetActionsPatch : ModulePatch
                             continue;
                         }
 
-                        var tx = await inventoryController.TryRunNetworkTransaction(op, null);
+                        var tx = await inventoryController.TryRunNetworkTransaction(op, null).AsManaged();
                         if (!tx.Succeed)
                         {
                             LogHelper.LogError($"Network transaction failed for salvage reward {reward.ItemTpl}");
