@@ -3,6 +3,7 @@ using System.Linq;
 using System.Reflection;
 using EFT;
 using SPTushonka.Reflection.Patching;
+using UnityEngine;
 using WTTClientCommonLib.Configuration;
 using WTTClientCommonLib.Helpers;
 using WTTClientCommonLib.Services;
@@ -31,6 +32,12 @@ internal class OnGameStarted : ModulePatch
 
                 ZoneConfigManager.ExistingQuestZones = validZones;
                 QuestZones.CreateZones(validZones);
+            }
+
+            // A headless host has no main player, the spawns are triggered by the clients that have one
+            if (Application.isBatchMode)
+            {
+                return;
             }
 
             var player = __instance.MainPlayer;
